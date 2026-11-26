@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session, joinedload
 from ai_job_hunter.candidates import CandidateConfig
 from ai_job_hunter.candidates.exclusions import exclusion_reason
 from ai_job_hunter.candidates.experience import ExperienceOutcome
-from ai_job_hunter.candidates.profile import SalaryGuideEntry
+from ai_job_hunter.candidates.prefilter import _location_matches
+from ai_job_hunter.candidates.profile import RemotePreference, SalaryGuideEntry
 from ai_job_hunter.decision_engine import FinalDecision
 from ai_job_hunter.deduplication.normalization import (
     STABLE_JOB_QUERY_KEYS,
@@ -606,8 +607,8 @@ def _current_opportunities(
                 or _already_in_digest_suppression(item, fingerprint, in_digest)
                 or _paywalled_copy_suppression(item, free_identities)
                 or _snippet_only_suppression(item)
-                or _onsite_suppression(item, decision)
-                or _uncertain_location_suppression(item, decision)
+                or _onsite_suppression(item, decision, candidate)
+                or _uncertain_location_suppression(item, decision, candidate)
                 or _human_state_suppression(item)
                 or _repeat_suppression(decision, sent_decisions.get(item.job_id, {}), fingerprint)
             )
@@ -651,7 +652,7 @@ def _current_opportunities(
             location=_clean_label(item.location, 120) if item.location else None,
             priority=item.priority,
             message=format_notification_message(
-                item, direct_url=direct_url, salary_guide=candidate.tuning.salary_guide
+                item, direct_url=direct_url, salary_guide=candidate.tuning.salary_guide, candidate=candidate
             ),
         )
         result.append(_CurrentOpportunity(item, fingerprint, preview, eligible, reason))
@@ -666,7 +667,7 @@ def _current_opportunities(
     return result
 
 
-ONSITE_MIN_PRIORITY = 85
+ONSITE_MIN_PRIORITY = 75
 
 
 def _excluded_suppression(item: Opportunity, candidate: CandidateConfig) -> str | None:
@@ -737,10 +738,18 @@ def _closed_posting_suppression(item: Opportunity, liveness: LivenessCheck | Non
     return None
 
 
-def _onsite_suppression(item: Opportunity, decision: str) -> str | None:
-    """Fully on-site roles alert only when they are exceptional (APPLY or very high priority)."""
+def _onsite_suppression(
+    item: Opportunity, decision: str, candidate: CandidateConfig | None = None
+) -> str | None:
+    """Fully on-site roles alert only when they are exceptional (APPLY or very high priority),
+    unless the candidate explicitly prefers on-site work."""
 
     if item.remote_policy != "ONSITE" or decision == FinalDecision.APPLY.value:
+        return None
+    if candidate is not None and candidate.preferences.remote_preference in {
+        RemotePreference.ONSITE_OR_HYBRID,
+        RemotePreference.ONSITE_ONLY,
+    }:
         return None
     if item.priority is not None and item.priority >= ONSITE_MIN_PRIORITY:
         return None
@@ -759,10 +768,12 @@ def _snippet_only_suppression(item: Opportunity) -> str | None:
     return None
 
 
-def _uncertain_location_suppression(item: Opportunity, decision: str) -> str | None:
+def _uncertain_location_suppression(
+    item: Opportunity, decision: str, candidate: CandidateConfig | None = None
+) -> str | None:
     """A REVIEW in a city outside your locations with no stated work mode goes to the daily digest."""
 
-    if decision == FinalDecision.APPLY.value or _location_warning(item) is None:
+    if decision == FinalDecision.APPLY.value or _location_warning(item, candidate) is None:
         return None
     return "uncertain_location"
 
@@ -1103,6 +1114,7 @@ def format_notification_message(
     *,
     direct_url: str | None = None,
     salary_guide: Mapping[str, SalaryGuideEntry] | None = None,
+    candidate: CandidateConfig | None = None,
 ) -> str:
     """Build a Telegram HTML message from public job fields and fixed labels.
 
@@ -1131,7 +1143,7 @@ def format_notification_message(
     technologies = list(dict.fromkeys((*item.required_technologies, *item.technologies)))
     if technologies:
         lines.append("🧰 " + ", ".join(_html(technology, 45) for technology in technologies[:6]))
-    warning = _location_warning(item)
+    warning = _location_warning(item, candidate)
     if warning:
         lines.extend(["", warning])
     if item.portal_worldwide:
@@ -1140,8 +1152,11 @@ def format_notification_message(
             "🌍 El portal dice «remoto en todo el mundo», pero la empresa suele contratar solo en algunos países. "
             "Mira en su web en cuáles antes de aplicar y responde con sinceridad la pregunta sobre visado.",
         ])
-    strengths = _strengths(item.jev_signals)
-    concerns = _safe_reasons(item.jev_reasons, decision, experience_unstated=_experience_unstated(item))
+    core_label = _core_signal_label(candidate)
+    strengths = _strengths(item.jev_signals, core_label=core_label)
+    concerns = _safe_reasons(
+        item.jev_reasons, decision, experience_unstated=_experience_unstated(item), core_label=core_label
+    )
     bonuses = [_clean_label(label, 80) for label in item.priority_adjustments if "(+" in label]
     concerns = [_clean_label(label, 80) for label in item.priority_adjustments if "(+" not in label] + concerns
     strengths = strengths + bonuses
@@ -1302,7 +1317,7 @@ _EXPERIENCE_WORDS = (
 )
 
 
-def _location_warning(item: Opportunity) -> str | None:
+def _location_warning(item: Opportunity, candidate: CandidateConfig | None = None) -> str | None:
     """Flag a named city with no stated work mode outside the configured locations."""
 
     if item.remote_policy is not None or not item.location or _REMOTE_TEXT.search(item.location):
@@ -1311,17 +1326,32 @@ def _location_warning(item: Opportunity) -> str | None:
     preferred = signals.get("preferred_location") if isinstance(signals, dict) else None
     if isinstance(preferred, dict) and preferred.get("status") == "COMPATIBLE":
         return None
+    if (
+        candidate is not None
+        and candidate.preferences.remote_preference != RemotePreference.REMOTE_ONLY
+        and candidate.preferences.acceptable_locations
+        and _location_matches(item.location, candidate.preferences.acceptable_locations)
+    ):
+        return None
     return (
         f"⚠️ {_html(item.location, 80)}: la oferta no indica modalidad; "
         "puede ser presencial o híbrida fuera de tus ubicaciones."
     )
 
 
-def _strengths(signals: Any) -> list[str]:
+def _core_signal_label(candidate: CandidateConfig | None) -> str:
+    if candidate is None:
+        return "backend"
+    label = get_template(candidate.preferences.sector).template.core_signal_label
+    return label or "función del puesto"
+
+
+def _strengths(signals: Any, *, core_label: str = "backend") -> list[str]:
     if not isinstance(signals, dict):
         return []
+    labels = {**_SIGNAL_LABELS, "backend_relevance": core_label}
     strong: list[tuple[float, str]] = []
-    for key, label in _SIGNAL_LABELS.items():
+    for key, label in labels.items():
         signal = signals.get(key)
         value = signal.get("value") if isinstance(signal, dict) else None
         if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0.75:
@@ -1338,9 +1368,15 @@ def _experience_unstated(item: Opportunity) -> bool:
     )
 
 
-def _safe_reasons(raw: Any, decision: str, *, experience_unstated: bool = False) -> list[str]:
+def _safe_reasons(
+    raw: Any, decision: str, *, experience_unstated: bool = False, core_label: str = "backend"
+) -> list[str]:
     if decision == FinalDecision.APPLY.value:
-        return ["encaje fuerte de rol, backend y experiencia"]
+        return [f"encaje fuerte de rol, {core_label} y experiencia"]
+    reason_labels = {
+        **_REASON_LABELS,
+        "ROLE_FAMILY_UNCERTAIN": f"encaje de rol/{core_label} por confirmar",
+    }
     records = raw.get("review_reasons", []) if isinstance(raw, dict) else []
     labels: list[str] = []
     if isinstance(records, list):
@@ -1350,7 +1386,7 @@ def _safe_reasons(raw: Any, decision: str, *, experience_unstated: bool = False)
             code = record.get("code")
             if isinstance(code, dict):
                 code = code.get("value")
-            label = _REASON_LABELS.get(str(code).upper()) if code is not None else None
+            label = reason_labels.get(str(code).upper()) if code is not None else None
             if label and label not in labels:
                 labels.append(label)
             if len(labels) == 3:

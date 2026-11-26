@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,10 +19,10 @@ from pathlib import Path
 
 import httpx
 
-from ai_job_hunter.connectors.adzuna import AdzunaConnector, AdzunaConnectorError
+from ai_job_hunter.connectors.adzuna import DEFAULT_SEARCHES as ADZUNA_DEFAULT_SEARCHES, AdzunaConnector, AdzunaConnectorError
 from ai_job_hunter.connectors.arbeitnow import ArbeitnowConnector, ArbeitnowConnectorError
 from ai_job_hunter.connectors.fourdayweek import FourDayWeekConnector, FourDayWeekConnectorError
-from ai_job_hunter.connectors.himalayas import HimalayasConnector, HimalayasConnectorError
+from ai_job_hunter.connectors.himalayas import DEFAULT_QUERIES as HIMALAYAS_DEFAULT_QUERIES, HimalayasConnector, HimalayasConnectorError
 from ai_job_hunter.connectors.manfred import ManfredConnector, ManfredConnectorError
 from ai_job_hunter.connectors.jobicy import JobicyConnector, JobicyConnectorError
 from ai_job_hunter.connectors.remoteok import RemoteOKConnector, RemoteOKConnectorError
@@ -30,6 +31,7 @@ from ai_job_hunter.connectors.fantastic_jobs import FantasticJobsConnector, Fant
 from ai_job_hunter.connectors.theirstack import TheirStackConnector, TheirStackConnectorError
 from ai_job_hunter.connectors.weworkremotely import WeWorkRemotelyConnector, WeWorkRemotelyConnectorError
 from ai_job_hunter.domain.normalized_job import NormalizedJob
+from ai_job_hunter.sectors.engine import SectorTemplateError, get_template
 
 DEFAULT_STATE_PATH = Path("data/local/portal-state.json")
 LOGGER = logging.getLogger(__name__)
@@ -41,17 +43,85 @@ class PortalSpec:
     min_interval: timedelta
     build: Callable[[httpx.Client | None], object]
     errors: tuple[type[Exception], ...]
+    build_for_sectors: Callable[[httpx.Client | None, Sequence[str]], object] | None = None
+
+
+def _sector_portal_queries(sectors: Sequence[str]) -> tuple[str, ...]:
+    queries: list[str] = []
+    for sector in sectors:
+        try:
+            template = get_template(sector).template
+        except SectorTemplateError:
+            continue
+        queries.extend(template.portal_queries)
+    return tuple(dict.fromkeys(queries))
+
+
+def _sector_remotive_categories(sectors: Sequence[str]) -> tuple[str, ...]:
+    categories: list[str] = []
+    for sector in sectors:
+        try:
+            template = get_template(sector).template
+        except SectorTemplateError:
+            continue
+        categories.extend(template.remotive_categories)
+    return tuple(dict.fromkeys(categories)) or ("software-dev",)
+
+
+def _build_himalayas(client: httpx.Client | None, sectors: Sequence[str]) -> HimalayasConnector:
+    queries = _sector_portal_queries(sectors) or HIMALAYAS_DEFAULT_QUERIES
+    return HimalayasConnector(queries=queries, client=client)
+
+
+def _build_adzuna(client: httpx.Client | None, sectors: Sequence[str]) -> AdzunaConnector:
+    from ai_job_hunter.config import get_settings
+
+    settings = get_settings()
+    searches = list(ADZUNA_DEFAULT_SEARCHES)
+    for sector in sectors:
+        if sector == "software":
+            continue
+        try:
+            extra = get_template(sector).template.portal_queries[:2]
+        except SectorTemplateError:
+            continue
+        for query in extra:
+            searches.extend((
+                (query, "Madrid"),
+                (f"{query} remoto", None),
+                (query, None, "nl"),
+                (query, None, "ch"),
+            ))
+    return AdzunaConnector(
+        app_id=settings.adzuna_app_id,
+        app_key=settings.adzuna_app_key,
+        searches=tuple(dict.fromkeys(searches)),
+        client=client,
+    )
 
 
 class _RemotiveSoftwareDev:
-    """One Remotive request for the software-dev category (Remotive asks for few calls a day)."""
+    """Remotive request(s) for the active sectors' categories (Remotive asks for few calls a day)."""
 
-    def __init__(self, client: httpx.Client | None) -> None:
+    def __init__(
+        self,
+        client: httpx.Client | None,
+        categories: Sequence[str] = ("software-dev",),
+        pause_seconds: float = 2.0,
+    ) -> None:
         self._client = client
+        self._categories = tuple(dict.fromkeys(categories)) or ("software-dev",)
+        self._pause = pause_seconds
 
     def fetch_jobs(self) -> list[NormalizedJob]:
-        with RemotiveConnector(category="software-dev", client=self._client) as connector:
-            return connector.fetch_jobs()
+        jobs: dict[str, NormalizedJob] = {}
+        for index, category in enumerate(self._categories):
+            if index and self._pause:
+                time.sleep(self._pause)
+            with RemotiveConnector(category=category, client=self._client) as connector:
+                for offer in connector.fetch_jobs():
+                    jobs.setdefault(offer.external_id or offer.source_url or offer.title, offer)
+        return list(jobs.values())
 
 
 PORTALS: dict[str, PortalSpec] = {
@@ -60,6 +130,7 @@ PORTALS: dict[str, PortalSpec] = {
         min_interval=timedelta(hours=20),
         build=lambda client: HimalayasConnector(client=client),
         errors=(HimalayasConnectorError,),
+        build_for_sectors=_build_himalayas,
     ),
     "manfred": PortalSpec(
         name="manfred",
@@ -73,6 +144,7 @@ PORTALS: dict[str, PortalSpec] = {
         min_interval=timedelta(hours=12),
         build=lambda client: AdzunaConnector.from_settings(client),
         errors=(AdzunaConnectorError,),
+        build_for_sectors=_build_adzuna,
     ),
     # Fantastic.jobs: recent LinkedIn/job-board postings with full text; one credit per job and per request (the trial
     # allows 50 requests a week), so it is polled every 4 hours; opt-in via JOB_PORTALS.
@@ -100,6 +172,9 @@ PORTALS: dict[str, PortalSpec] = {
         min_interval=timedelta(hours=6),
         build=lambda client: _RemotiveSoftwareDev(client),
         errors=(RemotiveConnectorError,),
+        build_for_sectors=lambda client, sectors: _RemotiveSoftwareDev(
+            client, categories=_sector_remotive_categories(sectors)
+        ),
     ),
     "jobicy": PortalSpec(
         name="jobicy",
@@ -168,6 +243,7 @@ def fetch_portals(
     state_path: Path = DEFAULT_STATE_PATH,
     record: bool = True,
     now: datetime | None = None,
+    sectors: Sequence[str] = ("software",),
 ) -> tuple[list[NormalizedJob], list[PortalFailure]]:
     """Fetch the given portals; on success remember the time (unless ``record`` is False)."""
 
@@ -178,7 +254,12 @@ def fetch_portals(
     for name in names:
         spec = PORTALS[name]
         try:
-            fetched = spec.build(client).fetch_jobs()  # type: ignore[attr-defined]
+            connector = (
+                spec.build_for_sectors(client, sectors)
+                if spec.build_for_sectors is not None
+                else spec.build(client)
+            )
+            fetched = connector.fetch_jobs()  # type: ignore[attr-defined]
         except spec.errors as error:
             # Portal error messages are safe by construction (status/type only, no credentials).
             LOGGER.warning("Portal %s skipped: %s", name, error)

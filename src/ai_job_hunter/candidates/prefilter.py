@@ -537,6 +537,13 @@ def title_may_be_relevant(title: str, sector: str = "software") -> bool:
     return _classify_role_family(title, sector).fit is not RoleFamilyFit.NON_TARGET
 
 
+def title_may_be_relevant_for_any(title: str, sectors: Iterable[str]) -> bool:
+    """True when at least one active sector considers the title potentially relevant."""
+
+    sector_list = tuple(dict.fromkeys(sectors)) or ("software",)
+    return any(title_may_be_relevant(title, sector) for sector in sector_list)
+
+
 def _classify_role_family(title: str, sector: str = "software") -> RoleFamilyAssessment:
     """The title's role family according to the sector template (``src/ai_job_hunter/sectors/templates/<sector>.json``).
 
@@ -729,6 +736,11 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
     eligible_countries = _countries_in(
         (*profile.eligible_countries, *profile.work_authorization)
     )
+    relocation_countries = (
+        eligible_countries | _explicit_countries(preferences.acceptable_locations)
+        if preferences.relocation_willingness
+        else eligible_countries
+    )
     known_countries = current_countries | eligible_countries
     offer_countries = _countries_in((facts.location,))
 
@@ -785,7 +797,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
             return _assess_country_restriction(
                 restricted_countries,
                 current_countries,
-                eligible_countries,
+                relocation_countries,
                 known_countries,
                 preferences,
                 mode="remote",
@@ -818,7 +830,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
     if facts.remote_eligibility is RemoteEligibility.SPAIN_ONLY:
         if "Spain" in current_countries:
             return SignalAssessment(SignalStatus.COMPATIBLE, "Spain-only remote role matches the candidate's country.")
-        if preferences.relocation_willingness and "Spain" in eligible_countries:
+        if preferences.relocation_willingness and "Spain" in relocation_countries:
             return SignalAssessment(SignalStatus.COMPATIBLE, "Spain-only remote role is reachable after permitted relocation.")
         if current_countries:
             return SignalAssessment(SignalStatus.INCOMPATIBLE, "Spain-only remote role does not include the candidate's current country.")
@@ -826,7 +838,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
     if facts.remote_eligibility is RemoteEligibility.EU_REMOTE:
         if current_countries & _EU_COUNTRIES:
             return SignalAssessment(SignalStatus.COMPATIBLE, "EU remote eligibility includes the candidate's country.")
-        if preferences.relocation_willingness and eligible_countries & _EU_COUNTRIES:
+        if preferences.relocation_willingness and relocation_countries & _EU_COUNTRIES:
             return SignalAssessment(SignalStatus.COMPATIBLE, "EU remote role matches an eligible country and relocation is allowed.")
         if current_countries:
             return SignalAssessment(SignalStatus.INCOMPATIBLE, "EU remote eligibility does not include the candidate's current country.")
@@ -834,7 +846,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
     if facts.remote_eligibility is RemoteEligibility.EMEA_REMOTE:
         if current_countries & _EMEA_COUNTRIES:
             return SignalAssessment(SignalStatus.COMPATIBLE, "EMEA remote eligibility includes the candidate's country.")
-        if preferences.relocation_willingness and eligible_countries & _EMEA_COUNTRIES:
+        if preferences.relocation_willingness and relocation_countries & _EMEA_COUNTRIES:
             return SignalAssessment(SignalStatus.COMPATIBLE, "EMEA remote role matches an eligible country and relocation is allowed.")
         if current_countries:
             return SignalAssessment(SignalStatus.INCOMPATIBLE, "EMEA remote eligibility does not include the candidate's current country.")
@@ -849,7 +861,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
         return _assess_country_restriction(
             restricted_countries,
             current_countries,
-            eligible_countries,
+            relocation_countries,
             known_countries,
             preferences,
             mode="remote",
@@ -879,7 +891,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
         return _assess_country_restriction(
             offer_countries,
             current_countries,
-            eligible_countries,
+            relocation_countries,
             known_countries,
             preferences,
             mode="listed",
@@ -1066,6 +1078,18 @@ _METRO_AREAS = {
         r"aravaca|parla|pinto|valdemoro|arganda(?: del rey)?|la moraleja|el plantio)\b"
     ),
 }
+
+
+def _explicit_countries(values: Iterable[str]) -> set[str]:
+    """Countries explicitly named as country/region entries (never accidental codes inside city names)."""
+
+    normalized = {" ".join(value.casefold().split()) for value in values if value and value.strip()}
+    countries = {_ALIAS_TO_COUNTRY[value] for value in normalized if value in _ALIAS_TO_COUNTRY}
+    if normalized & {"eu", "europe", "european union"}:
+        countries |= _EU_COUNTRIES
+    if normalized & {"emea", "europe middle east africa"}:
+        countries |= _EMEA_COUNTRIES
+    return countries
 
 
 def _location_matches(location: str | None, allowed: Iterable[str]) -> bool:

@@ -1,0 +1,752 @@
+{
+ "id": "data_engineering",
+ "label": "Ingeniería de datos",
+ "core_signal_label": "ingeniería de datos",
+ "role_examples": [
+  "Data Engineer",
+  "Analytics Engineer",
+  "Data Platform Engineer",
+  "BI Developer"
+ ],
+ "portal_queries": [
+  "data engineer",
+  "analytics engineer",
+  "data platform engineer"
+ ],
+ "remotive_categories": [
+  "data"
+ ],
+ "alert_min_priority": 65,
+ "sets": {
+  "engineering_job": [
+   "dataops",
+   "datenentwickler",
+   "dateningenieur",
+   "desarrollador",
+   "desarrolladora",
+   "desenvolvedor",
+   "developpeur",
+   "developpeuse",
+   "engineer",
+   "engineering",
+   "engenheiro",
+   "engenheira",
+   "entwickler",
+   "ingegnere",
+   "ingeniera",
+   "ingeniero",
+   "ingenieur",
+   "programador",
+   "programadora",
+   "programmer",
+   "sviluppatore"
+  ],
+  "architect_job": [
+   "architect",
+   "architecte",
+   "architekt",
+   "arquitecta",
+   "arquitecto"
+  ],
+  "data_core": [
+   "airflow",
+   "analytics",
+   "bi",
+   "bigdata",
+   "bigquery",
+   "clickhouse",
+   "dados",
+   "dagster",
+   "data",
+   "databricks",
+   "dataops",
+   "daten",
+   "datenentwickler",
+   "dateningenieur",
+   "dati",
+   "datos",
+   "dbt",
+   "dwh",
+   "elt",
+   "etl",
+   "flink",
+   "hadoop",
+   "iceberg",
+   "kafka",
+   "lakehouse",
+   "pyspark",
+   "redshift",
+   "snowflake",
+   "spark",
+   "trino",
+   "warehouse"
+  ],
+  "analytics_bi": [
+   "analytics",
+   "bi",
+   "dbt",
+   "dwh",
+   "elt",
+   "etl",
+   "warehouse"
+  ],
+  "platform_infra": [
+   "cloud",
+   "infra",
+   "infrastructure",
+   "lakehouse",
+   "pipeline",
+   "pipelines",
+   "platform",
+   "streaming"
+  ],
+  "analyst_job": [
+   "analista",
+   "analyst",
+   "analyste",
+   "consultant",
+   "consultor",
+   "consultora",
+   "specialist"
+  ],
+  "non_tech_always": [
+   "abogada",
+   "abogado",
+   "accountant",
+   "accounting",
+   "attorney",
+   "clinician",
+   "community",
+   "contable",
+   "copywriter",
+   "counsel",
+   "dentist",
+   "designer",
+   "disenador",
+   "disenadora",
+   "doctor",
+   "hr",
+   "hrbp",
+   "lawyer",
+   "legal",
+   "nurse",
+   "pharmacist",
+   "physician",
+   "producer",
+   "reclutador",
+   "reclutadora",
+   "recruiter",
+   "recruiting",
+   "recruitment",
+   "rrhh",
+   "therapist",
+   "writer"
+  ],
+  "non_tech_domain": [
+   "comercial",
+   "finance",
+   "marketer",
+   "marketing",
+   "sales",
+   "success",
+   "support",
+   "ventas"
+  ],
+  "data_non_engineering_traps": [
+   "annotation",
+   "annotator",
+   "dpo",
+   "entry",
+   "gdpr",
+   "governance",
+   "grc",
+   "labeling",
+   "labelling",
+   "privacy",
+   "protection",
+   "rater",
+   "steward"
+  ],
+  "science_research": [
+   "cientifica",
+   "cientifico",
+   "investigador",
+   "investigadora",
+   "researcher",
+   "scientist"
+  ],
+  "leadership": [
+   "director",
+   "head",
+   "lead",
+   "manager",
+   "vp"
+  ]
+ },
+ "regexes": {
+  "business_development": "\\bbusiness\\s+develop(?:er|ment)\\b",
+  "data_entry_phrase": "\\b(?:data\\s+entry|entrada\\s+de\\s+datos|grabaci[oó]n\\s+de\\s+datos|data\\s+(?:privacy|protection|steward|labeling|labelling|annotation|annotator|rater)|protecci[oó]n\\s+de\\s+datos)\\b",
+  "legacy_unrelated": "^[\\W_]*(?:(?:senior|junior|mid|lead|staff|principal|freelance|contract|temporary|inbound|outbound|inside|field|technical|virtual|remote)\\s+)*(?:sales|ventas|account executive|business development|customer (?:support|service|success)|copywriter|writer|content creator|social media manager|office assistant|administrative assistant|executive assistant|virtual assistant|kundenservice|kundensupport|atenci[oó]n al cliente|servicio al cliente)\\b"
+ },
+ "compounds": [
+  {
+   "parts": [
+    "business",
+    "intelligence"
+   ],
+   "word": "bi",
+   "expand_back": false
+  },
+  {
+   "parts": [
+    "data",
+    "warehouse"
+   ],
+   "word": "dwh",
+   "expand_back": true
+  },
+  {
+   "parts": [
+    "big",
+    "data"
+   ],
+   "word": "bigdata",
+   "expand_back": true
+  },
+  {
+   "parts": [
+    "machine",
+    "learning"
+   ],
+   "word": "ml",
+   "expand_back": false
+  },
+  {
+   "parts": [
+    "data",
+    "ops"
+   ],
+   "word": "dataops",
+   "expand_back": true
+  },
+  {
+   "parts": [
+    "ml",
+    "ops"
+   ],
+   "word": "mlops",
+   "expand_back": true
+  }
+ ],
+ "rules": [
+  {
+   "id": "unscoped_application_pool",
+   "when": {
+    "any": [
+     {
+      "tokens_all": [
+       "talent",
+       "pool"
+      ]
+     },
+     {
+      "all": [
+       {
+        "tokens_any": [
+         "spontaneous",
+         "espontanea",
+         "unsolicited",
+         "open",
+         "general"
+        ]
+       },
+       {
+        "tokens_any": [
+         "application",
+         "candidatura"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "unscoped application",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "data_entry_privacy_traps",
+   "when": {
+    "any": [
+     {
+      "regex": "data_entry_phrase"
+     },
+     {
+      "tokens_any": [
+       "@data_non_engineering_traps"
+      ]
+     }
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "data entry / governance / privacy",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "non_tech_always",
+   "when": {
+    "tokens_any": [
+     "@non_tech_always"
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "non-engineering function",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "business_development",
+   "when": {
+    "regex": "business_development"
+   },
+   "fit": "NON_TARGET",
+   "family": "business development",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "account_sales",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "account"
+      ]
+     },
+     {
+      "tokens_any": [
+       "executive",
+       "manager"
+      ]
+     }
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "sales",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "product_management",
+   "when": {
+    "tokens_all": [
+     "product",
+     "manager"
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "product management",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "legacy_unrelated",
+   "when": {
+    "regex": "legacy_unrelated"
+   },
+   "fit": "NON_TARGET",
+   "family": "sales / customer service / administrative support",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "non_tech_domain_without_data_engineering",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@non_tech_domain"
+      ]
+     },
+     {
+      "not": {
+       "all": [
+        {
+         "tokens_any": [
+          "@data_core"
+         ]
+        },
+        {
+         "tokens_any": [
+          "@engineering_job",
+          "@architect_job"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "sales / marketing / finance / support",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "science_without_engineering",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@science_research"
+      ]
+     },
+     {
+      "not": {
+       "tokens_any": [
+        "@engineering_job"
+       ]
+      }
+     }
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "data science / research",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "ml_research",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "research"
+      ]
+     },
+     {
+      "tokens_any": [
+       "ml",
+       "ai",
+       "nlp",
+       "vision",
+       "deep"
+      ]
+     }
+    ]
+   },
+   "fit": "NON_TARGET",
+   "family": "ML research",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  },
+  {
+   "id": "dataops_direct",
+   "when": {
+    "tokens_any": [
+     "dataops",
+     "dateningenieur",
+     "datenentwickler"
+    ]
+   },
+   "fit": "TARGET",
+   "family": "data platform engineering",
+   "reason": "Title names a data engineering / DataOps role.",
+   "focus": ""
+  },
+  {
+   "id": "analytics_engineering",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@analytics_bi"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@engineering_job"
+      ]
+     }
+    ]
+   },
+   "fit": "TARGET",
+   "family": "analytics engineering",
+   "reason": "Title names an analytics, ETL, DWH or BI engineering role.",
+   "focus": ""
+  },
+  {
+   "id": "data_platform_engineering",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@data_core"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@platform_infra"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@engineering_job"
+      ]
+     }
+    ]
+   },
+   "fit": "TARGET",
+   "family": "data platform engineering",
+   "reason": "Title names a data platform, pipeline or streaming engineering role.",
+   "focus": ""
+  },
+  {
+   "id": "data_engineering",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@data_core"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@engineering_job"
+      ]
+     }
+    ]
+   },
+   "fit": "TARGET",
+   "family": "data engineering",
+   "reason": "Title names a data engineering role.",
+   "focus": ""
+  },
+  {
+   "id": "data_architecture",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@data_core"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@architect_job"
+      ]
+     }
+    ]
+   },
+   "fit": "TARGET",
+   "family": "data architecture",
+   "reason": "Title names a data architecture role.",
+   "focus": ""
+  },
+  {
+   "id": "mlops_ml_platform",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "@engineering_job"
+      ]
+     },
+     {
+      "any": [
+       {
+        "tokens_any": [
+         "mlops"
+        ]
+       },
+       {
+        "tokens_all": [
+         "ml",
+         "platform"
+        ]
+       },
+       {
+        "tokens_all": [
+         "ai",
+         "platform"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "fit": "POTENTIALLY_RELEVANT",
+   "family": "MLOps / ML platform engineering",
+   "reason": "Role family '{family}' is only potentially relevant; review whether the work is {focus}.",
+   "focus": "focused on data pipelines, feature stores or data platform engineering"
+  },
+  {
+   "id": "data_bi_analyst",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "data",
+       "datos",
+       "dados",
+       "dati",
+       "daten",
+       "bi",
+       "analytics",
+       "etl",
+       "dwh"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@analyst_job"
+      ]
+     }
+    ]
+   },
+   "fit": "POTENTIALLY_RELEVANT",
+   "family": "data / BI analytics",
+   "reason": "Role family '{family}' is only potentially relevant; review whether the work is {focus}.",
+   "focus": "technical data/analytics engineering (SQL, dbt, pipelines) rather than purely manual reporting"
+  },
+  {
+   "id": "data_leadership",
+   "when": {
+    "all": [
+     {
+      "tokens_any": [
+       "data",
+       "datos",
+       "analytics",
+       "bi"
+      ]
+     },
+     {
+      "tokens_any": [
+       "@leadership"
+      ]
+     }
+    ]
+   },
+   "fit": "POTENTIALLY_RELEVANT",
+   "family": "data leadership",
+   "reason": "Role family '{family}' is only potentially relevant; review whether the work is {focus}.",
+   "focus": "hands-on data engineering or data platform leadership"
+  },
+  {
+   "id": "outside_data_engineering",
+   "when": {
+    "true": true
+   },
+   "fit": "NON_TARGET",
+   "family": "outside data engineering (no data-engineering term in title)",
+   "reason": "Title belongs to the non-target {family} role family.",
+   "focus": ""
+  }
+ ],
+ "stack": {
+  "core": [
+   "airflow",
+   "bigquery",
+   "clickhouse",
+   "dagster",
+   "databricks",
+   "dbt",
+   "delta lake",
+   "duckdb",
+   "flink",
+   "iceberg",
+   "kafka",
+   "prefect",
+   "presto",
+   "python",
+   "redshift",
+   "scala",
+   "snowflake",
+   "spark",
+   "sql",
+   "trino"
+  ],
+  "adjacent": [
+   "apache beam",
+   "aws",
+   "aws glue",
+   "azure",
+   "docker",
+   "gcp",
+   "go",
+   "hadoop",
+   "hive",
+   "java",
+   "kubernetes",
+   "looker",
+   "microsoft fabric",
+   "mysql",
+   "pandas",
+   "polars",
+   "postgresql",
+   "power bi",
+   "synapse",
+   "tableau",
+   "terraform"
+  ],
+  "penalized": [
+   "angular",
+   "next.js",
+   "react",
+   "vue",
+   "vue.js"
+  ],
+  "core_bonus": 5,
+  "penalty": 15,
+  "required_penalty": 10,
+  "core_label": "Data Engineering (Python/SQL/Spark/dbt/Cloud DWH)",
+  "penalized_label": "Frontend/Web"
+ },
+ "rubric": {
+  "version": "job_decision_data_engineering_v1",
+  "question_types": {
+   "role_relevance": "noul",
+   "experience_accessibility": "noul",
+   "backend_relevance": "score",
+   "stack_transferability": "noul",
+   "requirements_flexibility": "noul",
+   "career_value": "score",
+   "observable_role_quality": "score"
+  },
+  "questions": {
+   "role_relevance": "Is this role substantively relevant to a data engineering / analytics engineering candidate (building and maintaining data pipelines, ETL/ELT, data warehouses or lakehouses, streaming ingestion, data modeling, orchestration, data quality, and cloud data platforms)? Assess the actual work described, not just the title. Penalize pure frontend/application development with no data pipelines, manual data entry, data labeling, pure Excel/PowerPoint reporting with no engineering, pure PhD ML research, sales, customer support, and data privacy/compliance roles.",
+   "experience_accessibility": "Given approximately this candidate's years of experience and the job requirements, is this role realistically accessible enough to justify applying? Requirements slightly above the candidate's tenure (such as 1-2 extra years) are not automatically hard blockers when flexibility is plausible. Staff, Principal, Director, Head, or clearly senior roles demanding many years of production data architecture are normally inaccessible for junior/mid candidates. Consider the offer's actual requirements and stated flexibility.",
+   "backend_relevance": "How central is data engineering, data pipelines, data modeling, warehousing/lakehouse or data platform work to this role? Consider Data Engineer, Analytics Engineer, BI/ETL Developer, Data Platform Engineer, and MLOps titles by the actual engineering work described, not title keywords alone.",
+   "stack_transferability": "Can the candidate's current data engineering foundation plausibly transfer to this job's core data stack? Treat core SQL, Python/Scala, orchestration tools (Airflow, Dagster, Prefect), warehouses/lakehouses (Snowflake, BigQuery, Databricks, Redshift, ClickHouse, Synapse), transformation tools (dbt, Spark, Flink), and cloud platforms (AWS, GCP, Azure) as transferable across equivalent tools in the same family when the responsibilities support that transfer; do not imply transfer to an unrelated discipline such as frontend UI, mobile apps, or embedded firmware.",
+   "requirements_flexibility": "Do the stated requirements appear flexible enough that the candidate could reasonably apply despite not matching every listed tool, cloud vendor, or year requirement? Distinguish strict hard requirements from wish lists, broad cloud/data tool catalogues ('such as Snowflake, BigQuery, or Redshift'), and generic mentions.",
+   "career_value": "How much technical growth value could this role offer this candidate, based only on evidence in the offer? Consider ownership of production data pipelines, data modeling and architecture, modern warehousing/lakehouse tooling, streaming/distributed processing, cloud infrastructure-as-code, testing/CI/CD, data quality and observability, and strong engineering practices. If the offer does not provide enough information, reflect that uncertainty through low answer confidence.",
+   "observable_role_quality": "How strong is the observable quality of this role description and role scope for this candidate? Use only information present in the offer. Do not use prior knowledge of the company name or infer company reputation, funding, culture, salary, or other company facts that are not stated. Sparse or generic information should have low confidence."
+  },
+  "score_criteria": {
+   "backend_relevance": [
+    "No evidence of data engineering, pipelines, warehousing, or data platform work.",
+    "Data engineering is peripheral: mostly manual reporting, ad-hoc spreadsheets, sales/support, or unrelated application work.",
+    "Some relevant data work (such as SQL queries, basic ETL scripts, or BI modeling), but engineering pipelines or platforms is not central.",
+    "Substantial data engineering work is central: building/maintaining ETL/ELT pipelines, data models, orchestration, or cloud data warehouses.",
+    "Data engineering / data platform systems (pipelines, warehousing/lakehouse, streaming, orchestration, data quality) are the primary responsibility of the role."
+   ],
+   "career_value": [
+    "No concrete evidence of technical growth or responsibility in the offer.",
+    "Limited technical growth; responsibilities are narrow, manual, or mostly routine maintenance.",
+    "Some relevant technical learning or pipeline ownership is described.",
+    "Strong evidence of production data pipeline ownership, modern data stack, engineering practices, or cloud data architecture.",
+    "Strong evidence across several growth areas such as distributed processing, lakehouse/warehouse architecture, streaming, IaC/CI/CD, observability, and high-scale data systems."
+   ],
+   "observable_role_quality": [
+    "The offer gives almost no concrete information about the role or its work.",
+    "The offer is mostly generic and gives little evidence about responsibilities or expectations.",
+    "The offer gives some concrete role details, but important scope or requirements remain unclear.",
+    "The offer clearly describes relevant responsibilities, data stack, and reasonable expectations.",
+    "The offer gives unusually clear, specific evidence about responsibilities, architecture, stack, scope, and expectations."
+   ]
+  }
+ }
+}

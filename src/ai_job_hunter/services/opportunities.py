@@ -39,6 +39,7 @@ from ai_job_hunter.candidates.exclusions import apply_exclusions
 from ai_job_hunter.candidates.stack_gate import apply_stack_gate
 from ai_job_hunter.candidates.experience import ExperienceAssessment, ExperienceOutcome
 from ai_job_hunter.candidates.prefilter import SignalStatus, _location_matches
+from ai_job_hunter.candidates.technologies import normalize_technology_list
 from ai_job_hunter.connectors.ashby import AshbyConnectorError
 from ai_job_hunter.connectors.factory import build_job_connectors
 from ai_job_hunter.connectors.greenhouse import GreenhouseConnectorError
@@ -62,6 +63,7 @@ from ai_job_hunter.decision_engine import (
     JobDecisionResult,
     apply_versioned_decision_policy,
     evaluate_job_decision,
+    projection_blocks_apply,
 )
 from ai_job_hunter.deduplication.matcher import DeduplicationDecision, match_job
 from ai_job_hunter.deduplication.normalization import normalize_company_name, normalize_job_title
@@ -92,6 +94,7 @@ from ai_job_hunter.models import (
 )
 from ai_job_hunter.models.company import Company
 from ai_job_hunter.models.outreach import Outreach, OutreachStatus
+from ai_job_hunter.models.user import User, UserProfile, UserStatus
 from ai_job_hunter.outreach.recommendations import (
     OutreachRecommendation,
     recommend_outreach,
@@ -122,7 +125,7 @@ from ai_job_hunter.services.monitored_sources import (
 )
 from ai_job_hunter.jev import JevJobDecisionEngine
 from ai_job_hunter.rubric import rubric_spec_for_sector, rubric_version_for_sector
-from ai_job_hunter.sectors.engine import get_template
+from ai_job_hunter.sectors.engine import get_template, list_sector_ids
 
 
 _ENGINE_NAME = "typesafe-jev"
@@ -317,26 +320,28 @@ def refresh_opportunities(
     except ValueError as error:
         raise OpportunityServiceError(str(error)) from error
     summary.companies_checked = len({target.company_id for target in targets})
+    sectors = _active_sectors(session, candidate)
     session.rollback()  # End the read transaction before any connector or ingest work.
     due = due_portals(portals, state_path=portal_state_path) if portals else []
     if not targets and not due:
         return summary
 
     offers: list[tuple[NormalizedJob, CompanyMonitorTarget | None]]
-    offers, failures = (
-        _fetch_targets(
-            targets, max_jobs_per_company=max_jobs_per_company, client=client, sector=candidate.preferences.sector
-        )
-        if targets
-        else ([], [])
-    )
+    fetch_kwargs: dict[str, Any] = {
+        "max_jobs_per_company": max_jobs_per_company,
+        "client": client,
+        "sector": sectors[0],
+    }
+    if len(sectors) > 1:
+        fetch_kwargs["sectors"] = sectors
+    offers, failures = _fetch_targets(targets, **fetch_kwargs) if targets else ([], [])
     summary.failures.extend(failures)
     if not dry_run:
         record_fetch_results(session, targets, offers, failures)
     if due:
         # Portal offers have no company board; ingestion matches/creates the company.
         portal_offers, portal_failures = fetch_portals(
-            due, client=client, state_path=portal_state_path, record=not dry_run
+            due, client=client, state_path=portal_state_path, record=not dry_run, sectors=sectors
         )
         offers.extend((offer, None) for offer in portal_offers)
         summary.portals_checked = len(due)
@@ -628,7 +633,9 @@ def _evaluate_prepared(
             and item.context.deterministic.decision is not PreFilterDecision.REJECT
         ):
             saved_decision = existing[1]
-            if saved_decision == FinalDecision.APPLY.value and item.context.deterministic.signals.experience.outcome is not ExperienceOutcome.MEETS:
+            if saved_decision == FinalDecision.APPLY.value and projection_blocks_apply(
+                item.context.deterministic.signals.experience, item.offer.description, existing[3]
+            ):
                 saved_decision = FinalDecision.REVIEW.value
             session.rollback()
             _count_decision(summary, saved_decision)
@@ -894,7 +901,11 @@ def list_opportunities(
         experience = snapshot.context.deterministic.signals.experience
         if snapshot.context.deterministic.decision is PreFilterDecision.REJECT:
             final_decision = FinalDecision.SKIP
-        elif final_decision is FinalDecision.APPLY and experience.outcome is not ExperienceOutcome.MEETS:
+        elif final_decision is FinalDecision.APPLY and projection_blocks_apply(
+            experience,
+            snapshot.context.offer.description,
+            evaluation.jev_signals if evaluation and not stale else None,
+        ):
             final_decision = FinalDecision.REVIEW
         if (
             decision is None
@@ -916,6 +927,15 @@ def list_opportunities(
         )
         company_name = job.company.name if job.company is not None else snapshot.context.offer.company_name or "Unknown company"
         published = snapshot.context.offer.published_at
+        spoken = spoken_languages(candidate.profile.languages)
+        excluded_langs = {item.casefold() for item in candidate.preferences.excluded_languages}
+        detected_written = written_language(
+            snapshot.context.offer.description, spoken=spoken, title=facts.title
+        )
+        detected_required = required_foreign_language(snapshot.context.offer.description, spoken=spoken)
+        foreign_lang = detected_written or (
+            detected_required if detected_required and detected_required in excluded_langs else None
+        )
         item = Opportunity(
             job_id=job.id,
             evaluation_fingerprint=(
@@ -944,9 +964,7 @@ def list_opportunities(
             priority=score,
             priority_adjustments=tuple(label for _points, label in adjustments),
             first_seen_at=job.created_at,
-            foreign_language=written_language(
-                snapshot.context.offer.description, spoken=spoken_languages(candidate.profile.languages)
-            ),
+            foreign_language=foreign_lang,
             text_work_mode=(
                 work_mode_from_text(facts.title, facts.location, snapshot.context.offer.description)
                 if facts.remote_policy is None
@@ -1276,12 +1294,38 @@ def _fetch_one(
                 print(f"Slow source: {target.company_name} | {spec.provider.upper()} | {elapsed:.0f}s", file=sys.stderr)
 
 
+def _active_sectors(session: Session, candidate: CandidateConfig) -> tuple[str, ...]:
+    """Distinct installed sectors needed by the owner, active beta users, and FETCH_SECTORS."""
+
+    installed = set(list_sector_ids())
+    sectors: list[str] = [candidate.preferences.sector]
+    try:
+        db_sectors = session.scalars(
+            select(UserProfile.sector)
+            .join(User, User.id == UserProfile.user_id)
+            .where(User.status == UserStatus.ACTIVE.value)
+            .distinct()
+        ).all()
+        for sector in db_sectors:
+            if isinstance(sector, str) and sector in installed:
+                sectors.append(sector)
+    except Exception:  # noqa: BLE001 - minimal test schemas without users fall back to candidate's sector
+        pass
+    configured = get_settings().fetch_sectors
+    for part in configured.split(","):
+        name = part.strip().casefold()
+        if name and name in installed:
+            sectors.append(name)
+    return tuple(dict.fromkeys(sectors))
+
+
 def _fetch_targets(
     targets: list[CompanyMonitorTarget],
     *,
     max_jobs_per_company: int,
     client: httpx.Client | None,
     sector: str = "software",
+    sectors: Collection[str] | None = None,
 ) -> tuple[list[tuple[NormalizedJob, CompanyMonitorTarget]], list[SourceFailure]]:
     specs: list[JobSourceSpec] = []
     known_urls: dict[str, frozenset[str]] = {}
@@ -1316,7 +1360,9 @@ def _fetch_targets(
     failures: list[SourceFailure] = []
     per_company_counts: dict[UUID, int] = {}
     try:
-        connectors = build_job_connectors(config, client=active_client, known_urls=known_urls, sector=sector)
+        connectors = build_job_connectors(
+            config, client=active_client, known_urls=known_urls, sector=sector, sectors=sectors
+        )
         started = time.monotonic()
         gates = _host_gates(config.sources)
         entries = [
@@ -1721,18 +1767,23 @@ def _ensure_review_row(session: Session, job_id: UUID) -> None:
 def _evaluation_for_fingerprint(
     session: Session,
     prepared: _PreparedOffer,
-) -> tuple[str, str | None, dict[str, Any] | list[Any] | None] | None:
+) -> tuple[str, str | None, dict[str, Any] | list[Any] | None, dict[str, Any] | None] | None:
     if prepared.job_id is None:
         return None
     row = session.execute(
-        select(JobEvaluation.status, JobEvaluation.decision, JobEvaluation.jev_reasons).where(
+        select(
+            JobEvaluation.status,
+            JobEvaluation.decision,
+            JobEvaluation.jev_reasons,
+            JobEvaluation.jev_signals,
+        ).where(
             JobEvaluation.job_id == prepared.job_id,
             JobEvaluation.evaluation_fingerprint == prepared.fingerprint,
         )
     ).one_or_none()
     if row is None:
         return None
-    return row.status, row.decision, row.jev_reasons
+    return row.status, row.decision, row.jev_reasons, row.jev_signals
 
 
 def _evaluate_hard_skip(context: JobDecisionContext, engine_identity: str) -> JobDecisionResult:
@@ -1826,15 +1877,22 @@ def _stack_adjustment(context: JobDecisionContext) -> tuple[tuple[int, str], ...
     required = {name.casefold() for name in facts.required_technologies}
     if not mentioned:
         return ()
+    candidate_own = normalize_technology_list(
+        (
+            *context.candidate.profile.primary_skills,
+            *context.candidate.profile.technologies,
+            *context.candidate.preferences.preferred_technologies,
+        )
+    )
     core = {name.casefold() for name in stack.core}
     adjacent = {name.casefold() for name in stack.adjacent}
-    penalized = {name.casefold() for name in stack.penalized}
+    penalized = {name.casefold() for name in stack.penalized} - candidate_own
     if mentioned & core:
         return ((stack.core_bonus, f"usa tu stack {stack.core_label} (+{stack.core_bonus})"),)
     if mentioned & adjacent or not mentioned & penalized:
         return ()
     adjustments = [(-stack.penalty, f"stack {stack.penalized_label} (−{stack.penalty})")]
-    if required and not required & (core | adjacent):
+    if required and not required & (core | adjacent | candidate_own):
         adjustments.append((-stack.required_penalty, f"exige tecnologías que no usas (−{stack.required_penalty})"))
     return tuple(adjustments)
 

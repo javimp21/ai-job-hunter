@@ -300,21 +300,25 @@ def test_target_countries_include_the_preferred_relocation_countries():
         {"descriptor": "Switzerland", "id": "ch", "count": 1},
         {"descriptor": "Ireland", "id": "ie", "count": 1},
         {"descriptor": "Luxembourg", "id": "lu", "count": 1},
-        {"descriptor": "Northern Ireland Office", "id": "x", "count": 1},
         {"descriptor": "Germany", "id": "de", "count": 9},
+        {"descriptor": "Sweden", "id": "se", "count": 3},
+        {"descriptor": "Northern Ireland Office", "id": "x", "count": 1},
+        {"descriptor": "United States", "id": "us", "count": 40},
     ]}]
     requests = []
     make(facet_handler(facets, requests), target_countries_only=True, detail_filter=lambda title: False)[0].fetch_jobs()
-    assert json.loads(requests[1].content)["appliedFacets"] == {"locationCountry": ["es", "nl", "ch", "ie", "lu"]}
+    assert json.loads(requests[1].content)["appliedFacets"] == {"locationCountry": ["es", "nl", "ch", "ie", "lu", "de", "se"]}
 
     places = [{"facetParameter": "locations", "values": [
         {"descriptor": "Zurich, Switzerland", "id": "zrh", "count": 1},
         {"descriptor": "Dublin 2", "id": "dub", "count": 1},
         {"descriptor": "Berlin", "id": "ber", "count": 4},
+        {"descriptor": "Stockholm", "id": "sto", "count": 2},
+        {"descriptor": "London", "id": "ldn", "count": 5},
     ]}]
     requests = []
     make(facet_handler(places, requests), target_countries_only=True, detail_filter=lambda title: False)[0].fetch_jobs()
-    assert json.loads(requests[1].content)["appliedFacets"] == {"locations": ["zrh", "dub"]}
+    assert json.loads(requests[1].content)["appliedFacets"] == {"locations": ["zrh", "dub", "ber", "sto"]}
 
 
 @pytest.mark.parametrize(

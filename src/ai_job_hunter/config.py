@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     schedule_timezone: str = "Europe/Madrid"
     # Company boards read at the same time during a refresh (per-server limits still apply).
     fetch_workers: int = Field(default=8, ge=1, le=32)
+    # Optional extra sector templates (comma-separated, e.g. "data_engineering") to include when fetching
+    # detail pages and query-based portals, in addition to the owner's and all active users' sectors.
+    fetch_sectors: str = ""
     # Only postings published (or first seen) within this many days alert.
     notify_max_age_days: int = Field(default=3, ge=1, le=60)
     # Comma-separated job portals queried by refresh/run (empty disables portals).

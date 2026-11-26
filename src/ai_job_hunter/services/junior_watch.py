@@ -29,12 +29,16 @@ from ai_job_hunter.candidates.exclusions import exclusion_reason
 from ai_job_hunter.candidates.prefilter import title_may_be_relevant
 from ai_job_hunter.candidates.stack_gate import stack_gate_reason
 from ai_job_hunter.models import HumanReviewStatus, Job, JobReview, JobSource
+from ai_job_hunter.services.job_language import required_foreign_language, spoken_languages, written_language
 from ai_job_hunter.services.notifications import NotificationProvider, _safe_public_url
 
 STATE_PATH = Path("data/local/junior-watch.json")
 WINDOW_DAYS = 7
 MAX_PER_MESSAGE = 15
-_JUNIOR = ("junior", "graduate", "entry level", "entry-level", "associate", "trainee", "jr.")
+_JUNIOR = (
+    "junior", "graduate", "new grad", "new-grad", "early career", "early-career",
+    "entry level", "entry-level", "associate", "trainee", "jr.",
+)
 _QA_WORDS = ("qa", "quality", "test", "sdet", "automation")
 _STUDENT = re.compile(r"working student|werkstudent|student|intern(ship)?\b|praktik|stage\b", re.IGNORECASE)
 # Only the roles the owner wants for the junior watch: Java, software, backend or full stack developer/engineer.
@@ -132,6 +136,7 @@ def collect(session: Session, candidate: CandidateConfig, *, now: datetime, stat
         .order_by(JobSource.discovered_at.desc())
     ).unique()
     sector = candidate.preferences.sector
+    spoken = spoken_languages(candidate.profile.languages)
     found: dict[str, Line] = {}
     for source in sources:
         job = source.job
@@ -145,6 +150,8 @@ def collect(session: Session, candidate: CandidateConfig, *, now: datetime, stat
             continue
         text = source.source_description or job.description or ""
         if stack_gate_reason(title, text, candidate.preferences):
+            continue
+        if written_language(text, spoken=spoken, title=title) or required_foreign_language(text, spoken=spoken):
             continue
         kind = None
         if (

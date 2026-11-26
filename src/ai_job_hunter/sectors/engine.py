@@ -94,6 +94,11 @@ class SectorTemplate(BaseModel):
     # Lowest priority that alerts a REVIEW offer in this sector; unset means the global setting. Jev's answers are
     # calibrated with software, so a sector whose scores run lower starts with a lower bar until real feedback exists.
     alert_min_priority: int | None = Field(default=None, ge=0, le=100)
+    # Optional sector metadata for onboarding examples, alert signal wording, and query-based job portals.
+    core_signal_label: str | None = None
+    role_examples: list[str] = Field(default_factory=list)
+    portal_queries: list[str] = Field(default_factory=list)
+    remotive_categories: list[str] = Field(default_factory=list)
     sets: dict[str, list[str]] = Field(default_factory=dict)
     regexes: dict[str, str] = Field(default_factory=dict)
     compounds: list[Compound] = Field(default_factory=list)
@@ -187,7 +192,13 @@ def load_template(path: Path) -> CompiledTemplate:
         raise SectorTemplateError(f"Cannot load sector template {path}: {error}") from error
 
 
-@lru_cache(maxsize=8)
+def list_sector_ids() -> tuple[str, ...]:
+    """Installed sector template identifiers, sorted alphabetically."""
+
+    return tuple(path.stem for path in sorted(SECTORS_DIR.glob("*.json")))
+
+
+@lru_cache(maxsize=32)
 def get_template(sector_id: str) -> CompiledTemplate:
     return load_template(SECTORS_DIR / f"{sector_id}.json")
 

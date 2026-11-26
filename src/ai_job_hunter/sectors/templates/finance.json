@@ -1,6 +1,13 @@
 {
  "id": "finance",
  "label": "Finanzas y administración",
+ "core_signal_label": "finanzas",
+ "role_examples": [
+  "Contable",
+  "Analista financiero",
+  "Controller",
+  "Auditor interno"
+ ],
  "sets": {
   "finance_words": [
    "finance",

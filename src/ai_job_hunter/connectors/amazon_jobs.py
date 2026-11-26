@@ -25,7 +25,7 @@ AMAZON_JOBS_IDENTIFIER = "amazon.jobs"
 AMAZON_JOBS_HOST = "www.amazon.jobs"
 AMAZON_JOBS_SEARCH_PATH = "/en/search.json"
 # ISO 3166-1 alpha-3 codes used by the search's ``normalized_country_code[]`` filter.
-AMAZON_JOBS_COUNTRIES = ("ESP", "IRL", "LUX", "NLD", "CHE")
+AMAZON_JOBS_COUNTRIES = ("ESP", "IRL", "LUX", "NLD", "CHE", "DEU", "SWE", "BEL")
 AMAZON_JOBS_CATEGORY = "software-development"
 _PAGE_SIZE = 100
 _MAX_PAGES = 5

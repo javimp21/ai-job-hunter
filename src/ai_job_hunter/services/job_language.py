@@ -19,10 +19,34 @@ _NAMES = "|".join(LANGUAGES)
 _LEVEL = r"(?:fluent|fluency|proficien\w*|native|business[- ]level|business[- ]fluent|working knowledge|command|C1|C2|B2\+|mandatory|required|must|excellent|very good|strong|good|advanced)"
 _REQUIRED_BEFORE = re.compile(rf"\b{_LEVEL}\b[^.;\n]{{0,40}}?\b({_NAMES})\b", re.IGNORECASE)
 _REQUIRED_AFTER = re.compile(rf"\b({_NAMES})\b[^.;\n]{{0,30}}?\b(?:required|mandatory|fluent|fluency|proficien\w*|native|C1|C2|speaker)\b", re.IGNORECASE)
+# Unambiguous requirement phrases written in the foreign language itself inside an otherwise English posting.
+_NATIVE_REQUIRED = (
+    ("german", re.compile(r"\b(?:sehr\s+gute|gute|flie[sß]ende[ns]?|verhandlungssichere[ns]?)\s+deutsch(?:kenntnisse)?\b|\bdeutschkenntnisse\b", re.IGNORECASE)),
+    ("dutch", re.compile(r"\b(?:goede\s+beheersing\s+van\s+(?:de\s+)?nederlandse\s+taal|vloeiend\s+nederlands|nederlands\s+(?:is\s+)?vereist)\b", re.IGNORECASE)),
+    ("french", re.compile(r"\b(?:ma[iî]trise\s+du\s+fran[cç]ais|fran[cç]ais\s+(?:courant|exig[eé]|requis))\b", re.IGNORECASE)),
+    ("swedish", re.compile(r"\b(?:flytande\s+svenska|god\s+svenska\s+i\s+tal\s+och\s+skrift)\b", re.IGNORECASE)),
+)
 _OPTIONAL = re.compile(
-    r"\b(?:plus|nice to have|advantage|asset|bonus|preferred|desirable|beneficial|appreciated|a plus|ideally|welcome|optional)\b",
+    r"\b(?:plus|nice to have|advantage|asset|bonus|preferred|desirable|beneficial|appreciated|a plus|ideally|welcome|optional|von\s+vorteil|w[uü]nschenswert|een\s+pre|est\s+un\s+plus|meriterande)\b",
     re.IGNORECASE,
 )
+
+# Unambiguous job-title tokens written in a non-English, non-Spanish language.
+_FOREIGN_TITLE_MARKERS = {
+    "softwareentwickler": "german", "softwareentwicklerin": "german", "entwickler": "german", "entwicklerin": "german",
+    "dateningenieur": "german", "datenentwickler": "german", "informatiker": "german", "informatikerin": "german",
+    "wirtschaftsprüfer": "german", "buchhalter": "german", "buchhalterin": "german", "steuerberater": "german",
+    "sachbearbeiter": "german", "sachbearbeiterin": "german", "werkstudent": "german", "praktikant": "german",
+    "ontwikkelaar": "dutch", "boekhouder": "dutch", "medewerker": "dutch", "salarisadministrateur": "dutch", "beheerder": "dutch",
+    "développeur": "french", "développeuse": "french", "ingénieur": "french", "ingénieure": "french",
+    "comptable": "french", "trésorier": "french", "auditeur": "french", "contrôleur": "french",
+    "utvecklare": "swedish", "systemutvecklare": "swedish", "mjukvaruutvecklare": "swedish", "ingenjör": "swedish", "dataingenjör": "swedish",
+    "utvikler": "norwegian", "systemutvikler": "norwegian",
+    "udvikler": "danish", "systemudvikler": "danish",
+    "sviluppatore": "italian", "sviluppatrice": "italian", "ingegnere": "italian",
+    "desenvolvedor": "portuguese", "desenvolvedora": "portuguese", "engenheiro": "portuguese", "engenheira": "portuguese",
+    "programista": "polish", "inżynier": "polish",
+}
 
 # Frequent function words of each language; a text is "written in" a language when its words dominate
 # the English ones by a wide margin.
@@ -90,16 +114,34 @@ def required_foreign_language(description: str | None, *, spoken: frozenset[str]
             if _OPTIONAL.search(window):
                 continue
             return language.casefold()
+    for language, pattern in _NATIVE_REQUIRED:
+        if language in spoken:
+            continue
+        for match in pattern.finditer(description):
+            window = description[max(0, match.start() - 60) : match.end() + 60]
+            if _OPTIONAL.search(window):
+                continue
+            return language
     return None
 
 
-def written_language(description: str | None, *, spoken: frozenset[str] = frozenset()) -> str | None:
-    """The foreign language the posting is written in, or None when English, Spanish, spoken or unclear."""
+def title_foreign_language(title: str | None, *, spoken: frozenset[str] = frozenset()) -> str | None:
+    """The foreign language an unambiguous job-title word belongs to, or None."""
 
-    if not description:
+    if not title:
         return None
-    words = [word.casefold() for word in _WORD.findall(description)]
-    if len(words) < MIN_WORDS:
+    for word in _WORD.findall(title.casefold()):
+        language = _FOREIGN_TITLE_MARKERS.get(word)
+        if language is not None and language not in spoken:
+            return language
+    return None
+
+
+def _dominant_foreign_language(
+    text: str, *, spoken: frozenset[str], min_words: int, min_score: float, min_ratio: float
+) -> str | None:
+    words = [word.casefold() for word in _WORD.findall(text)]
+    if len(words) < min_words:
         return None
     scores = {
         language: sum(1 for word in words if word in vocabulary) / len(words)
@@ -107,6 +149,26 @@ def written_language(description: str | None, *, spoken: frozenset[str] = frozen
     }
     best = max(scores, key=lambda language: scores[language])
     home = max(scores["english"], scores["spanish"])
-    if best in {"english", "spanish"} or best in spoken or scores[best] < 0.12 or scores[best] < 1.6 * home:
+    if best in {"english", "spanish"} or best in spoken or scores[best] < min_score or scores[best] < min_ratio * home:
         return None
     return best
+
+
+def written_language(
+    description: str | None,
+    *,
+    spoken: frozenset[str] = frozenset(),
+    title: str | None = None,
+) -> str | None:
+    """The foreign language the posting is written in, or None when English, Spanish, spoken or unclear."""
+
+    if description:
+        whole = _dominant_foreign_language(description, spoken=spoken, min_words=MIN_WORDS, min_score=0.12, min_ratio=1.6)
+        if whole is not None:
+            return whole
+        # Catch bilingual/mixed postings where an English header/footer dilutes a foreign-language job body.
+        for block in re.split(r"\n\s*\n+|\n+", description):
+            found = _dominant_foreign_language(block, spoken=spoken, min_words=25, min_score=0.14, min_ratio=1.8)
+            if found is not None:
+                return found
+    return title_foreign_language(title, spoken=spoken)

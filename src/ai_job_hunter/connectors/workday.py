@@ -277,17 +277,25 @@ def _list_body(offset: int, applied: Mapping[str, list[str]]) -> dict[str, Any]:
     return {"limit": WORKDAY_PAGE_SIZE, "offset": offset, "searchText": "", "appliedFacets": dict(applied)}
 
 
-# Spain plus the preferred relocation destinations (Luxembourg, Switzerland, Netherlands,
-# Ireland). Country facet values must name the country; location values may name a main city.
+# Spain plus the European relocation destinations (Luxembourg, Switzerland, Netherlands,
+# Ireland, Germany, Belgium, Sweden, Denmark, Finland, Norway). Country facet values must
+# name the country; location values may name a main city.
 _TARGET_COUNTRY_LABELS = re.compile(
     r"spain|españa|espana|luxembourg|luxemburg|switzerland|schweiz|suisse|svizzera"
-    r"|(?:the )?netherlands(?:, the)?|nederland|ireland",
+    r"|(?:the )?netherlands(?:, the)?|nederland|ireland"
+    r"|germany|deutschland|belgium|belgi[eë]|belgique"
+    r"|sweden|sverige|denmark|danmark|finland|suomi|norway|norge",
     re.IGNORECASE,
 )
 _TARGET_LABELS = re.compile(
     r"\b(?:spain|españa|espana|madrid|barcelona|luxembourg|luxemburg|switzerland|schweiz|suisse|svizzera"
     r"|z[uü]rich|geneva|gen[eè]ve|lausanne|basel|bern|zug|netherlands|nederland|amsterdam|rotterdam"
-    r"|eindhoven|utrecht|the hague|den haag|ireland|dublin|cork)\b",
+    r"|eindhoven|utrecht|the hague|den haag|ireland|dublin|cork"
+    r"|germany|deutschland|berlin|munich|m[uü]nchen|hamburg|frankfurt|cologne|k[oö]ln|stuttgart|d[uü]sseldorf"
+    r"|belgium|belgi[eë]|belgique|brussels|bruxelles|antwerp|ghent|leuven"
+    r"|sweden|sverige|stockholm|gothenburg|g[oö]teborg|malm[oö]"
+    r"|denmark|danmark|copenhagen|k[oø]benhavn|aarhus"
+    r"|finland|suomi|helsinki|espoo|tampere|norway|norge|oslo|bergen)\b",
     re.IGNORECASE,
 )
 _COUNTRY_FACETS = {"locationcountry", "country"}

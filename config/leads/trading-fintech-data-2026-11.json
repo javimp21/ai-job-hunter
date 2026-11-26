@@ -1,0 +1,256 @@
+{
+  "leads": [
+    {
+      "company_name": "Optiver",
+      "website_url": "https://optiver.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; Netherlands",
+      "hiring_hint": "European market-making and proprietary trading firm hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Jane Street",
+      "website_url": "https://www.janestreet.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; London; Europe",
+      "hiring_hint": "Quantitative trading firm hiring graduate and experienced software/data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Citadel",
+      "website_url": "https://www.citadel.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Dublin; Zurich; London; Europe",
+      "hiring_hint": "Hedge fund and market maker hiring software and data engineers in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Jump Trading",
+      "website_url": "https://www.jumptrading.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; London; Europe",
+      "hiring_hint": "Quantitative trading firm hiring software and data engineers in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Da Vinci Derivatives",
+      "website_url": "https://davinciderivatives.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; Netherlands",
+      "hiring_hint": "Amsterdam proprietary trading firm hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Hudson River Trading",
+      "website_url": "https://www.hudsonrivertrading.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Dublin; London; Europe",
+      "hiring_hint": "Algorithmic trading firm hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Maven Securities",
+      "website_url": "https://www.mavensecurities.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; London; Europe",
+      "hiring_hint": "Proprietary trading firm in Amsterdam/Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Wintermute",
+      "website_url": "https://www.wintermute.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Remote",
+      "hiring_hint": "Algorithmic trading firm hiring backend and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Transtrend",
+      "website_url": "https://www.transtrend.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Rotterdam; Netherlands",
+      "hiring_hint": "Dutch systematic investment firm hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Wise",
+      "website_url": "https://wise.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; London; Tallinn; Budapest",
+      "hiring_hint": "Global payments fintech with strong Java/Spring backend and data engineering teams; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Klarna",
+      "website_url": "https://www.klarna.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Stockholm; Berlin; Madrid; Sweden; Germany; Spain",
+      "hiring_hint": "European fintech hiring software, AI and data engineers in Sweden, Germany and Spain; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Trade Republic",
+      "website_url": "https://traderepublic.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Berlin; Germany; Madrid; Spain",
+      "hiring_hint": "European broker/fintech hiring backend and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Checkout.com",
+      "website_url": "https://www.checkout.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Berlin; Paris; London",
+      "hiring_hint": "Payments fintech hiring backend and data engineers across Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Payhawk",
+      "website_url": "https://payhawk.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Spain; Germany; Netherlands",
+      "hiring_hint": "Spend-management fintech hiring software and data engineers in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "TravelPerk",
+      "website_url": "https://www.travelperk.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Spain; Germany; Europe",
+      "hiring_hint": "European product scale-up hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Clarity AI",
+      "website_url": "https://clarity.ai",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Madrid; Spain; Remote",
+      "hiring_hint": "Madrid-founded data/AI sustainability tech company hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Rabobank",
+      "website_url": "https://www.rabobank.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Utrecht; Netherlands",
+      "hiring_hint": "Major Dutch bank hiring Java backend and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "J.P. Morgan",
+      "website_url": "https://www.jpmorganchase.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Madrid; Dublin; Frankfurt; Geneva; Europe",
+      "hiring_hint": "Global bank with large Java/Python software and data engineering hubs in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Goldman Sachs",
+      "website_url": "https://www.goldmansachs.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Dublin; Frankfurt; Zurich; Stockholm; Europe",
+      "hiring_hint": "Investment bank hiring graduate and experienced software and data engineers in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Morgan Stanley",
+      "website_url": "https://www.morganstanley.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Frankfurt; Zurich; Dublin; Europe",
+      "hiring_hint": "Investment bank hiring Java/Python backend and data engineers in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Confluent",
+      "website_url": "https://www.confluent.io",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Spain; Germany; Netherlands; Ireland; Remote Europe",
+      "hiring_hint": "Apache Kafka/data streaming platform company hiring backend and data engineers across Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "dbt Labs",
+      "website_url": "https://www.getdbt.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Dublin; Ireland; Remote Europe",
+      "hiring_hint": "Data transformation platform company hiring data/analytics and software engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Airbyte",
+      "website_url": "https://airbyte.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Remote",
+      "hiring_hint": "Data integration platform company hiring data and backend engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "ClickHouse",
+      "website_url": "https://clickhouse.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; Netherlands; Remote Europe",
+      "hiring_hint": "OLAP database company headquartered in Amsterdam hiring software and data engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Astronomer",
+      "website_url": "https://www.astronomer.io",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Remote",
+      "hiring_hint": "Apache Airflow platform company hiring data and platform engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Starburst",
+      "website_url": "https://www.starburst.io",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Remote",
+      "hiring_hint": "Trino data lakehouse analytics company hiring Java/data engineers in Europe; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "Monte Carlo",
+      "website_url": "https://www.montecarlodata.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Europe; Remote",
+      "hiring_hint": "Data observability company hiring data and software engineers; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    },
+    {
+      "company_name": "MotherDuck",
+      "website_url": "https://motherduck.com",
+      "source_type": "web_research",
+      "source_label": "trading_fintech_data_2026_11",
+      "location_hint": "Amsterdam; Netherlands; Europe",
+      "hiring_hint": "DuckDB cloud data warehouse company with Amsterdam engineering office; resolver discovers the live careers board.",
+      "notes": "Added 2026-11-25: trading/fintech/data expansion. Official domain only; ATS board must be verified by company_leads_cli resolve."
+    }
+  ]
+}

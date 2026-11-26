@@ -12,7 +12,7 @@ from ai_job_hunter.connectors.ashby import AshbyConnector
 from ai_job_hunter.connectors.greenhouse import GreenhouseConnector
 from ai_job_hunter.connectors.lever import LeverConnector
 from ai_job_hunter.connectors.protocol import JobConnector
-from ai_job_hunter.candidates.prefilter import title_may_be_relevant
+from ai_job_hunter.candidates.prefilter import title_may_be_relevant, title_may_be_relevant_for_any
 from ai_job_hunter.connectors.smartrecruiters import SmartRecruitersConnector
 from ai_job_hunter.connectors.recruitee import RecruiteeConnector
 from ai_job_hunter.connectors.teamtailor import TeamtailorConnector
@@ -30,16 +30,24 @@ def build_job_connectors(
     timeout: float = 20.0,
     known_urls: Mapping[str, Collection[str]] | None = None,
     sector: str = "software",
+    sectors: Collection[str] | None = None,
 ) -> list[JobConnector]:
     """Create one provider connector per configured company without hardcoding names.
 
     ``known_urls`` maps a careers-site identifier (lower-case) to the job page URLs the
-    caller already stores, so those pages are not fetched again. ``sector`` is the candidate's sector template: the
-    connectors that need one request per posting only read the detail of titles that sector may want.
+    caller already stores, so those pages are not fetched again. ``sectors`` (falling back to
+    ``sector``) lists the active sector templates: connectors that need one request per posting
+    read the detail of any title that at least one active sector may want.
     """
 
+    active = tuple(dict.fromkeys(sectors)) if sectors else (sector,)
+
     def relevant(title: str) -> bool:
-        return title_may_be_relevant(title, sector)
+        return (
+            title_may_be_relevant(title, active[0])
+            if len(active) == 1
+            else title_may_be_relevant_for_any(title, active)
+        )
 
     connectors: list[JobConnector] = []
     for source in config.sources:

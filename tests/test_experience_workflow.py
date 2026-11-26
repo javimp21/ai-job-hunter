@@ -119,6 +119,21 @@ def test_unknown_experience_ceilings_current_cached_apply(db_session, monkeypatc
     assert "Experiencia: no especificada" in format_notification_message(item)
 
 
+def test_complete_description_without_years_keeps_apply_when_accessibility_is_strong(db_session, monkeypatch):
+    full_description = (
+        "Join our backend platform team building distributed Java and Spring Boot services, REST APIs, "
+        "PostgreSQL schemas, observability pipelines, automated tests and cloud deployments on AWS. " * 3
+    )
+    candidate, job, evaluation = seed(db_session, monkeypatch, full_description)
+    item = opportunities.get_opportunity(db_session, job.id, candidate)
+    assert item.decision is FinalDecision.APPLY
+    assert item.experience.outcome is ExperienceOutcome.UNKNOWN
+
+    evaluation.jev_signals = {**evaluation.jev_signals, "experience_accessibility": {"value": 0.55}}
+    db_session.commit()
+    assert opportunities.get_opportunity(db_session, job.id, candidate).decision is FinalDecision.REVIEW
+
+
 def test_refresh_hard_rejects_before_existing_evaluated_shortcut(db_session, monkeypatch, tmp_path):
     candidate, job, evaluation = seed(db_session, monkeypatch, "4+ years of experience required")
     prepared = opportunities._prepare_from_source(job, job.sources[0], candidate, "offline")

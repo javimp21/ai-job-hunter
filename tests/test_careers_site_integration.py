@@ -72,7 +72,7 @@ def test_amazon_reads_the_public_search_limited_to_target_countries_and_software
 
     assert [request.url.path for request in requests] == ["/robots.txt", "/en/search.json"]
     query = requests[1].url.params
-    assert query.get_list("normalized_country_code[]") == ["ESP", "IRL", "LUX", "NLD", "CHE"]
+    assert query.get_list("normalized_country_code[]") == ["ESP", "IRL", "LUX", "NLD", "CHE", "DEU", "SWE", "BEL"]
     assert query.get_list("category[]") == ["software-development"]
     assert query["result_limit"] == "100" and query["offset"] == "0"
     assert sleeps == [1.0]

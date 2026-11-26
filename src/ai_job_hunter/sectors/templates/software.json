@@ -1,6 +1,23 @@
 {
  "id": "software",
- "label": "Software y datos",
+ "label": "Software y backend",
+ "core_signal_label": "backend",
+ "role_examples": [
+  "Backend Engineer",
+  "Software Engineer",
+  "AI Engineer",
+  "Full Stack Developer"
+ ],
+ "portal_queries": [
+  "backend engineer",
+  "backend developer",
+  "software engineer",
+  "platform engineer",
+  "java developer"
+ ],
+ "remotive_categories": [
+  "software-dev"
+ ],
  "sets": {
   "engineering_job": [
    "desarrollador",

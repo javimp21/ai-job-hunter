@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ai_job_hunter.candidates.profile import CandidateConfig
 from ai_job_hunter.models.user import User, UserProfile
+from ai_job_hunter.sectors.engine import SectorTemplateError, get_template
 from ai_job_hunter.services.onboarding import (
     CONTRACT_ANSWERS,
     MODES,
@@ -88,16 +89,25 @@ def menu(session: Session, user: User) -> Reply:
 def press(session: Session, user: User, data: str) -> list[Reply]:
     parts = data.split(":")
     if len(parts) >= 3 and parts[1] == "edit" and parts[2] in LABELS:
-        return _ask(user, parts[2])
+        sector = (_preferences(session, user) or {}).get("sector")
+        return _ask(user, parts[2], sector=sector)
     if len(parts) == 4 and parts[1] == "set":
         done = _set_choice(session, user, parts[2], parts[3])
         return [Reply("Hecho."), menu(session, user)] if done else [Reply("No he podido cambiarlo.")]
     return [menu(session, user)]
 
 
-def _ask(user: User, field: str) -> list[Reply]:
+def _ask(user: User, field: str, *, sector: str | None = None) -> list[Reply]:
     if field in _ASKS:
         user.onboarding = {"step": "edit", "field": field, "draft": {}}
+        if field == "role" and isinstance(sector, str):
+            try:
+                examples = get_template(sector).template.role_examples
+            except SectorTemplateError:
+                examples = []
+            if examples:
+                listed = ", ".join(f"«{item}»" for item in examples[:3])
+                return [Reply(f"¿Qué puesto buscas? Por ejemplo: {listed}.")]
         return [Reply(_ASKS[field])]
     choices = {
         "reloc": ("¿Te mudarías a otro país por una buena oferta?", (("Sí", "yes"), ("No", "no"))),

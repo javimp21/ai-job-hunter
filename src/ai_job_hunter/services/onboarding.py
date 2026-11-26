@@ -185,7 +185,7 @@ def handle(
         if sector in available_sectors():
             draft["sector"] = sector
             move("role", draft)
-            return [Reply("¿Qué puesto buscas? Por ejemplo: «Contable», «Backend Java», «Analista financiero».")]
+            return [Reply(_role_prompt(sector))]
         return [_sector_question()]
 
     if step == "role":
@@ -284,6 +284,14 @@ def _summary(draft: dict[str, Any]) -> Reply:
 
 def available_sectors() -> dict[str, str]:
     return {path.stem: get_template(path.stem).template.label for path in sorted(SECTORS_DIR.glob("*.json"))}
+
+
+def _role_prompt(sector: str) -> str:
+    examples = get_template(sector).template.role_examples
+    if examples:
+        listed = ", ".join(f"«{item}»" for item in examples[:3])
+        return f"¿Qué puesto buscas? Por ejemplo: {listed}."
+    return "¿Qué puesto buscas? Por ejemplo: «Contable», «Backend Java», «Analista financiero»."
 
 
 def _sector_question() -> Reply:

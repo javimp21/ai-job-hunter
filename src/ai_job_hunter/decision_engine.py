@@ -67,6 +67,24 @@ def experience_blocks_apply(experience: Any) -> bool:
     return not states_nothing
 
 
+def projection_blocks_apply(
+    experience: Any,
+    description: str | None,
+    jev_signals: Mapping[str, Any] | None,
+) -> bool:
+    """Whether current policy rules downgrade a persisted APPLY evaluation to REVIEW."""
+
+    if experience.outcome is ExperienceOutcome.MEETS:
+        return False
+    if experience_blocks_apply(experience) or not _complete_description(description):
+        return True
+    if not isinstance(jev_signals, Mapping):
+        return True
+    signal = jev_signals.get("experience_accessibility")
+    value = signal.get("value") if isinstance(signal, Mapping) else None
+    return not (isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0.60)
+
+
 class FinalDecision(StrEnum):
     APPLY = "APPLY"
     REVIEW = "REVIEW"

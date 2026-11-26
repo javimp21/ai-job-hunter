@@ -29,6 +29,18 @@ def test_new_junior_postings_in_the_watched_countries_are_listed_without_student
     offer(db_session, "Junior Software Engineer", "Dublin, Ireland", company="Alpha")
     offer(db_session, "Graduate Backend Developer", "Amsterdam, NL", company="Beta")
     offer(db_session, "Junior Software Developer", "Berlin", company="Gamma", description="Fluent German is required.")
+    offer(
+        db_session,
+        "Junior Software Engineer",
+        "Amsterdam",
+        company="DutchAd",
+        description=(
+            "Wij zijn op zoek naar een developer voor ons team in Amsterdam. Je werkt met Java en Spring en "
+            "ontwikkelt met ons het platform. Het team is internationaal en wij bieden je een flexibele "
+            "werktijd met de mogelijkheid om thuis te werken. Je hebt ervaring en ook plezier in het werk van een team."
+        ),
+    )
+    offer(db_session, "Junior Softwareentwickler", "Berlin", company="GermanTitle", description="Short text.")
     offer(db_session, "Working Student Software Engineer", "Berlin", company="Delta")
     offer(db_session, "Junior Software Engineer", "Madrid, Spain", company="Spain")  # not a watched country
     offer(db_session, "Senior Software Engineer", "Dublin", company="Senior")  # not junior
@@ -37,6 +49,8 @@ def test_new_junior_postings_in_the_watched_countries_are_listed_without_student
     offer(db_session, "Junior Data Analyst", "Amsterdam", company="Analyst")
     offer(db_session, "Junior Java Backend Developer (m/w/d)", "Zurich", company="Swiss")
     offer(db_session, "Graduate Full-Stack Engineer", "Stockholm", company="Nordic")
+    offer(db_session, "Software Engineer, New Grad", "Dublin, Ireland", company="StripeGrad")
+    offer(db_session, "Software Engineer, Early Career", "Amsterdam, NL", company="EarlyCo")
     offer(db_session, "Junior Software Engineer", "Dublin", company="Old", found=NOW - timedelta(days=30))
 
     lines = junior_watch.collect(
@@ -44,7 +58,7 @@ def test_new_junior_postings_in_the_watched_countries_are_listed_without_student
         state_path=tmp_path / "seen.json",
     )
 
-    assert sorted(line.company for line in lines) == ["Alpha", "Beta", "Nordic", "Swiss"]
+    assert sorted(line.company for line in lines) == ["Alpha", "Beta", "EarlyCo", "Nordic", "StripeGrad", "Swiss"]
 
 
 def test_each_posting_is_announced_once_and_a_failed_send_remembers_nothing(db_session, tmp_path) -> None:

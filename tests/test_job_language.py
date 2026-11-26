@@ -57,3 +57,22 @@ def test_postings_in_portuguese_italian_or_polish_are_foreign_and_spanish_or_eng
     assert written_language(italian) == "italian"
     assert written_language(spanish) is None
     assert written_language(portuguese, spoken=frozenset({"portuguese"})) is None
+
+
+def test_bilingual_postings_foreign_titles_and_native_language_requirements_are_caught():
+    bilingual = (
+        "About our international company: we build modern cloud software for customers across Europe and offer "
+        "flexible working hours, great benefits, remote days, and an inclusive culture for engineers.\n\n"
+        "Du arbeitest mit Java und Spring in unserem Team in Berlin. Du entwickelst die Plattform mit uns und "
+        "bringst Erfahrung in der Softwareentwicklung auf der Cloud mit. Wir suchen eine Person für das Team "
+        "die auch Spaß an der Arbeit von zu Hause hat."
+    )
+    assert written_language(bilingual) == "german"
+    assert written_language("Short description", title="Junior Softwareentwickler Java (m/w/d)") == "german"
+    assert written_language("Short description", title="Développeur Backend Java") == "french"
+    assert written_language("Short description", title="Backend Ontwikkelaar") == "dutch"
+    assert written_language("Short description", title="Junior Utvecklare") == "swedish"
+    assert written_language("Short description", title="Junior Softwareentwickler", spoken=frozenset({"german"})) is None
+    assert required_foreign_language("Requirements: Java, Spring Boot, sehr gute Deutschkenntnisse.") == "german"
+    assert required_foreign_language("Requirements: Deutschkenntnisse von Vorteil.") is None
+    assert required_foreign_language("Requirements: Python, SQL, flytande svenska.") == "swedish"

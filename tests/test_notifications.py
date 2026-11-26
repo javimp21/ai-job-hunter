@@ -548,8 +548,8 @@ def test_notification_threshold_must_be_an_integer_between_zero_and_hundred(db_s
 @pytest.mark.parametrize(
     ("decision", "priority", "alerts"),
     [
-        (FinalDecision.REVIEW, 80, False),
-        (FinalDecision.REVIEW, 85, True),
+        (FinalDecision.REVIEW, 74, False),
+        (FinalDecision.REVIEW, 75, True),
         (FinalDecision.APPLY, 60, True),
     ],
 )
@@ -561,6 +561,52 @@ def test_onsite_roles_alert_only_when_exceptional(db_session, monkeypatch, decis
     previews = preview_notifications(db_session, _candidate())
 
     assert bool(previews) is alerts
+
+
+def test_onsite_preference_does_not_suppress_onsite_review_alerts(db_session, monkeypatch):
+    job, _ = _seed_evaluation(db_session, FinalDecision.REVIEW.value)
+    item = dataclasses.replace(_opportunity(job.id, FinalDecision.REVIEW, 72), remote_policy="ONSITE")
+    _install_opportunities(monkeypatch, [item])
+    candidate = _candidate()
+    candidate = candidate.model_copy(
+        update={"preferences": candidate.preferences.model_copy(update={"remote_preference": "ONSITE_OR_HYBRID"})}
+    )
+
+    assert len(preview_notifications(db_session, candidate, review_threshold=70)) == 1
+
+
+def test_unknown_work_mode_in_acceptable_location_alerts_unless_remote_only(db_session, monkeypatch):
+    job, _ = _seed_evaluation(db_session, FinalDecision.REVIEW.value)
+    item = dataclasses.replace(
+        _opportunity(job.id, FinalDecision.REVIEW, 76),
+        location="Amsterdam, Netherlands",
+        remote_policy=None,
+        deterministic_result={"signals": {"preferred_location": {"status": "UNKNOWN"}}},
+    )
+    _install_opportunities(monkeypatch, [item])
+    base = _candidate()
+    willing = base.model_copy(
+        update={
+            "preferences": base.preferences.model_copy(
+                update={
+                    "preferred_locations": ["Madrid"],
+                    "acceptable_locations": ["Madrid", "Netherlands"],
+                    "relocation_willingness": True,
+                    "remote_preference": "ANY",
+                }
+            )
+        }
+    )
+    remote_only = willing.model_copy(
+        update={"preferences": willing.preferences.model_copy(update={"remote_preference": "REMOTE_ONLY"})}
+    )
+    barcelona = dataclasses.replace(item, location="Barcelona, Spain")
+
+    previews = preview_notifications(db_session, willing, review_threshold=70)
+    assert len(previews) == 1 and "⚠️" not in previews[0].message
+    assert preview_notifications(db_session, remote_only, review_threshold=70) == []
+    _install_opportunities(monkeypatch, [barcelona])
+    assert preview_notifications(db_session, willing, review_threshold=70) == []
 
 
 
