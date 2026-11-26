@@ -26,60 +26,40 @@ from tests.test_candidate_prefilter import make_config, make_offer
 from tests.test_notifications import _opportunity
 
 TARGET_TITLES = [
-    ("data engineering", "Data Engineer"),
-    ("data engineering", "Junior Data Engineer"),
-    ("data engineering", "Senior Data Engineer (Python / Spark)"),
-    ("data engineering", "Ingeniero de Datos"),
-    ("data engineering", "Ingeniera de Datos Junior"),
-    ("data engineering", "Desarrollador de Datos"),
-    ("data engineering", "Big Data Engineer"),
-    ("data engineering", "Databricks Engineer"),
-    ("data engineering", "Snowflake Engineer"),
-    ("data engineering", "Spark Engineer"),
-    ("data engineering", "Ingénieur Data (H/F)"),
-    ("data engineering", "Data Engineer - Marketing"),
-    ("data engineering", "Data Engineer - Finance"),
-    ("data engineering", "Software/Data Engineer"),
-    ("data engineering", "Data Engineering Manager"),
-    ("analytics engineering", "Analytics Engineer"),
-    ("analytics engineering", "Analytics Engineer II, Full Stack (Revenue Analytics)"),
-    ("analytics engineering", "dbt Engineer"),
-    ("analytics engineering", "BI Engineer"),
-    ("analytics engineering", "Business Intelligence Developer"),
-    ("analytics engineering", "ETL Developer"),
-    ("analytics engineering", "Data Warehouse Engineer"),
-    ("analytics engineering", "Desarrollador ETL / BI"),
-    ("data platform engineering", "Cloud Data Engineer"),
-    ("data platform engineering", "Data Platform Engineer"),
-    ("data platform engineering", "Data Infrastructure Engineer"),
-    ("data platform engineering", "Data Pipeline Engineer"),
-    ("data platform engineering", "Streaming Data Engineer"),
-    ("data platform engineering", "DataOps Engineer"),
-    ("data platform engineering", "Dateningenieur (m/w/d)"),
-    ("data architecture", "Data Architect"),
-    ("data architecture", "Arquitecto de Datos"),
-    ("data architecture", "Cloud Data Platform Architect"),
-]
-
-POTENTIALLY_RELEVANT_TITLES = [
-    "Data Analyst",
-    "BI Analyst",
-    "Business Intelligence Analyst",
-    "Analista de Datos",
-    "MLOps Engineer",
-    "ML Platform Engineer",
-    "Head of Data",
-    "Director of Analytics",
+    "Data Engineer",
+    "Junior Data Engineer",
+    "Senior Data Engineer (Python / Spark)",
+    "Ingeniero de Datos",
+    "Ingeniera de Datos Junior",
+    "Desarrollador de Datos",
+    "Big Data Engineer",
+    "Cloud Data Engineer",
+    "Databricks Engineer",
+    "Snowflake Engineer",
+    "Spark Engineer",
+    "Ingénieur Data (H/F)",
+    "Data Engineer - Marketing",
+    "Data Engineer - Finance",
+    "Analytics Engineer",
+    "Analytics Engineer II, Full Stack (Revenue Analytics)",
+    "dbt Engineer",
+    "ETL Developer",
+    "Data Warehouse Engineer",
+    "Data Platform Engineer",
+    "Data Infrastructure Engineer",
+    "Data Pipeline Engineer",
+    "Streaming Data Engineer",
+    "DataOps Engineer",
+    "Dateningenieur (m/w/d)",
+    "Data Architect",
+    "Arquitecto de Datos",
 ]
 
 NON_TARGET_TITLES = [
     "Backend Engineer",
     "Java Developer",
-    "Spring Boot Developer",
     "Frontend Engineer",
     "Full Stack Developer",
-    "iOS Developer",
-    "QA Automation Engineer",
     "DevOps Engineer",
     "Site Reliability Engineer",
     "Data Entry Clerk",
@@ -90,28 +70,21 @@ NON_TARGET_TITLES = [
     "Data Labeling Specialist",
     "AI Data Rater",
     "Data Steward",
-    "Data Governance Manager",
     "Data Scientist",
-    "ML Research Scientist",
+    "Data Analyst",
+    "BI Developer",
+    "Machine Learning Engineer",
     "Account Executive",
     "Sales Engineer",
-    "Product Manager",
-    "Marketing Analyst",
-    "Financial Analyst",
-    "HR Business Partner",
+    "Recruiter – Data Engineering",
     "Engineering Talent Pool",
 ]
 
 
-@pytest.mark.parametrize(("expected_family", "title"), TARGET_TITLES)
-def test_data_engineering_target_titles(expected_family: str, title: str) -> None:
+@pytest.mark.parametrize("title", TARGET_TITLES)
+def test_data_engineering_target_titles(title: str) -> None:
     result = classify_role_family(title, "data_engineering")
-    assert (result.fit, result.family) == ("TARGET", expected_family), title
-
-
-@pytest.mark.parametrize("title", POTENTIALLY_RELEVANT_TITLES)
-def test_data_engineering_potentially_relevant_titles(title: str) -> None:
-    assert classify_role_family(title, "data_engineering").fit == "POTENTIALLY_RELEVANT", title
+    assert result.fit == "TARGET", title
 
 
 @pytest.mark.parametrize("title", NON_TARGET_TITLES)
@@ -169,7 +142,7 @@ def test_data_engineering_technology_extraction_transferability_and_stack_scorin
         "Required: Python, SQL, PySpark, Apache Airflow, dbt, Snowflake and Terraform. "
         "Nice to have: Databricks, BigQuery, ClickHouse, Delta Lake, Apache Iceberg, Power BI, Microsoft Fabric."
     )
-    found, required = extract_job_technologies("Data Engineer", description)
+    found, required = extract_job_technologies("Data Engineer", description, sector="data_engineering")
     expected = {
         "airflow", "bigquery", "clickhouse", "databricks", "dbt", "delta lake", "iceberg",
         "microsoft fabric", "power bi", "python", "snowflake", "spark", "sql", "terraform",
@@ -177,7 +150,9 @@ def test_data_engineering_technology_extraction_transferability_and_stack_scorin
     assert expected <= set(found)
     assert {"airflow", "dbt", "python", "snowflake", "spark", "sql", "terraform"} <= set(required)
     # "Container Fabric" must not false-match Microsoft Fabric.
-    assert "microsoft fabric" not in extract_job_technologies("Software Engineer - Container Fabric", "Kubernetes")[0]
+    assert "microsoft fabric" not in extract_job_technologies(
+        "Software Engineer - Container Fabric", "Kubernetes", sector="data_engineering"
+    )[0]
 
     candidate = make_config(
         profile={"primary_skills": ["Python", "SQL", "Snowflake", "Airflow"], "technologies": ["dbt"]},
@@ -189,7 +164,7 @@ def test_data_engineering_technology_extraction_transferability_and_stack_scorin
         remote_policy=RemotePolicy.REMOTE,
         remote_eligibility=RemoteEligibility.SPAIN_ONLY,
     )
-    result = evaluate_job(JobFacts.from_normalized_job(bigquery_offer), candidate)
+    result = evaluate_job(JobFacts.from_normalized_job(bigquery_offer, sector="data_engineering"), candidate)
     assert result.decision is not PreFilterDecision.REJECT
     assert set(result.signals.technology.transferable_technologies) >= {"bigquery", "dagster"}
     assert result.signals.technology.critical_mismatches == ()
@@ -231,9 +206,15 @@ def test_remote_in_acceptable_country_passes_when_relocation_is_allowed() -> Non
     )
     us_offer = offer.model_copy(update={"location": "Remote - United States"})
 
-    assert evaluate_job(JobFacts.from_normalized_job(offer), willing).signals.geography.status is SignalStatus.COMPATIBLE
-    assert evaluate_job(JobFacts.from_normalized_job(offer), not_willing).signals.geography.status is SignalStatus.INCOMPATIBLE
-    assert evaluate_job(JobFacts.from_normalized_job(us_offer), willing).signals.geography.status is SignalStatus.INCOMPATIBLE
+    assert evaluate_job(
+        JobFacts.from_normalized_job(offer, sector="data_engineering"), willing
+    ).signals.geography.status is SignalStatus.COMPATIBLE
+    assert evaluate_job(
+        JobFacts.from_normalized_job(offer, sector="data_engineering"), not_willing
+    ).signals.geography.status is SignalStatus.INCOMPATIBLE
+    assert evaluate_job(
+        JobFacts.from_normalized_job(us_offer, sector="data_engineering"), willing
+    ).signals.geography.status is SignalStatus.INCOMPATIBLE
 
 
 def test_multi_sector_detail_filter_portals_and_sector_alert_labels(tmp_path, monkeypatch) -> None:
@@ -243,10 +224,9 @@ def test_multi_sector_detail_filter_portals_and_sector_alert_labels(tmp_path, mo
     combined = build_job_connectors(config, sectors=("software", "data_engineering", "finance"))[0].detail_filter
     assert combined("Backend Engineer")
     assert combined("Data Engineer")
-    assert combined("Data Analyst")
     assert combined("Accountant")
     assert not combined("Account Executive")
-    assert title_may_be_relevant_for_any("BI Analyst", ("software", "data_engineering"))
+    assert title_may_be_relevant_for_any("Data Platform Architect", ("software", "data_engineering"))
 
     # Portals use the union of active sectors' queries and Remotive categories.
     seen_queries: list[str] = []

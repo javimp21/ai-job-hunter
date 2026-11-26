@@ -40,7 +40,7 @@ from ai_job_hunter.models import (
     OpportunityNotification,
     OpportunityNotificationStatus,
 )
-from ai_job_hunter.sectors.engine import get_template
+from ai_job_hunter.sectors.engine import DATA_ENGINEERING_SECTOR, get_template
 from ai_job_hunter.services.direct_postings import DirectPosting, paywalled_portal, search_link
 from ai_job_hunter.services.liveness import LivenessCheck
 from ai_job_hunter.services.opportunities import Opportunity, list_opportunities
@@ -652,7 +652,11 @@ def _current_opportunities(
             location=_clean_label(item.location, 120) if item.location else None,
             priority=item.priority,
             message=format_notification_message(
-                item, direct_url=direct_url, salary_guide=candidate.tuning.salary_guide, candidate=candidate
+                item,
+                direct_url=direct_url,
+                salary_guide=candidate.tuning.salary_guide,
+                candidate=candidate,
+                sector=candidate.preferences.sector,
             ),
         )
         result.append(_CurrentOpportunity(item, fingerprint, preview, eligible, reason))
@@ -1115,6 +1119,7 @@ def format_notification_message(
     direct_url: str | None = None,
     salary_guide: Mapping[str, SalaryGuideEntry] | None = None,
     candidate: CandidateConfig | None = None,
+    sector: str | None = None,
 ) -> str:
     """Build a Telegram HTML message from public job fields and fixed labels.
 
@@ -1152,7 +1157,7 @@ def format_notification_message(
             "🌍 El portal dice «remoto en todo el mundo», pero la empresa suele contratar solo en algunos países. "
             "Mira en su web en cuáles antes de aplicar y responde con sinceridad la pregunta sobre visado.",
         ])
-    core_label = _core_signal_label(candidate)
+    core_label = _core_signal_label(candidate, sector)
     strengths = _strengths(item.jev_signals, core_label=core_label)
     concerns = _safe_reasons(
         item.jev_reasons, decision, experience_unstated=_experience_unstated(item), core_label=core_label
@@ -1200,7 +1205,7 @@ def format_notification_message(
 
 
 
-# Portals whose terms require a visible credit with a link back: host suffix -> (name, link).
+# Portal credits with links back: host suffix -> (name, link).
 _PORTAL_CREDITS = (
     ("himalayas.app", "Himalayas", "https://himalayas.app"),
     ("getmanfred.com", "Manfred", "https://www.getmanfred.com"),
@@ -1217,11 +1222,15 @@ _PORTAL_CREDITS = (
     ("arbeitnow.fr", "Arbeitnow", "https://www.arbeitnow.com"),
     ("arbeitnow.ch", "Arbeitnow", "https://www.arbeitnow.com"),
     ("weworkremotely.com", "We Work Remotely", "https://weworkremotely.com"),
+    ("python.org", "Python.org Jobs", "https://www.python.org/jobs/"),
+    ("arbetsformedlingen.se", "Arbetsförmedlingen (Platsbanken)", "https://arbetsformedlingen.se/platsbanken/"),
+    ("jobr.pro", "Jobs via Jobr", "https://jobr.pro/"),
+    ("remotebackendjobs.com", "Remote Backend Jobs", "https://www.remotebackendjobs.com/"),
 )
 
 
 def portal_credit(url: str | None) -> tuple[str, str] | None:
-    """The (name, link) credit owed to the portal that hosts ``url``, if any."""
+    """The (name, link) credit for the portal that hosts ``url``, if any."""
 
     host = (urlsplit(url).hostname or "").lower() if url else ""
     for suffix, name, link in _PORTAL_CREDITS:
@@ -1339,10 +1348,11 @@ def _location_warning(item: Opportunity, candidate: CandidateConfig | None = Non
     )
 
 
-def _core_signal_label(candidate: CandidateConfig | None) -> str:
-    if candidate is None:
+def _core_signal_label(candidate: CandidateConfig | None, sector: str | None = None) -> str:
+    effective_sector = sector or (candidate.preferences.sector if candidate is not None else None)
+    if not effective_sector:
         return "backend"
-    label = get_template(candidate.preferences.sector).template.core_signal_label
+    label = get_template(effective_sector).template.core_signal_label
     return label or "función del puesto"
 
 
