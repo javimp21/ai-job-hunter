@@ -775,9 +775,15 @@ def _snippet_only_suppression(item: Opportunity) -> str | None:
 def _uncertain_location_suppression(
     item: Opportunity, decision: str, candidate: CandidateConfig | None = None
 ) -> str | None:
-    """A REVIEW in a city outside your locations with no stated work mode goes to the daily digest."""
+    """A REVIEW with unknown geography or an unconfirmed city outside your locations goes to the daily digest."""
 
-    if decision == FinalDecision.APPLY.value or _location_warning(item, candidate) is None:
+    if decision == FinalDecision.APPLY.value:
+        return None
+    signals = item.deterministic_result.get("signals") if isinstance(item.deterministic_result, dict) else None
+    geography = signals.get("geography") if isinstance(signals, dict) else None
+    if isinstance(geography, dict) and geography.get("status") == "UNKNOWN":
+        return "uncertain_location"
+    if _location_warning(item, candidate) is None:
         return None
     return "uncertain_location"
 

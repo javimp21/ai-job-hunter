@@ -731,8 +731,55 @@ def test_healthcare_and_go_to_market_titles_are_non_target(title: str) -> None:
 
 
 def test_internship_words_in_german_and_spanish_titles_are_intern_seniority() -> None:
-    for title in ("Forward Deployed Engineer - Praktikum", "Backend Developer (Werkstudent)", "Becario Backend"):
-        assert JobFacts.from_normalized_job(make_offer(title=title)).inferred_seniority.value == "INTERN"
+    for title in (
+        "Forward Deployed Engineer - Praktikum",
+        "Backend Developer (Werkstudent)",
+        "Becario Backend",
+        "Platform Engineering Internship - Observability",
+        "Software Engineering Apprentice",
+        "Beca Desarrollo Backend",
+        "Prácticas Backend Java",
+        "Développeur Stagiaire",
+    ):
+        assert JobFacts.from_normalized_job(make_offer(title=title)).inferred_seniority.value == "INTERN", title
+
+
+@pytest.mark.parametrize(
+    ("location", "remote_policy", "remote_eligibility", "expected"),
+    [
+        ("Remote — Asia Only", "REMOTE", "COUNTRY_RESTRICTED", SignalStatus.INCOMPATIBLE),
+        ("Remote - MENA", "REMOTE", "COUNTRY_RESTRICTED", SignalStatus.INCOMPATIBLE),
+        ("Remote - Africa", "REMOTE", "COUNTRY_RESTRICTED", SignalStatus.INCOMPATIBLE),
+        ("Riyadh", "REMOTE", "UNKNOWN", SignalStatus.INCOMPATIBLE),
+        ("Katowice", None, "UNKNOWN", SignalStatus.INCOMPATIBLE),
+        ("Belfast, Northern Ireland, Remote", "REMOTE", "UNKNOWN", SignalStatus.INCOMPATIBLE),
+    ],
+)
+def test_non_european_regions_cities_and_northern_ireland_are_incompatible_for_eu_candidate(
+    location: str, remote_policy: str | None, remote_eligibility: str, expected: SignalStatus
+) -> None:
+    candidate = make_config(
+        profile={"current_country": "Spain", "eligible_countries": ["Spain", "Ireland", "Netherlands"]},
+        preferences={
+            "acceptable_locations": ["Madrid", "Ireland", "Netherlands"],
+            "relocation_willingness": True,
+            "remote_preference": "ANY",
+        },
+    )
+    facts = facts_for(location=location, remote_policy=remote_policy, remote_eligibility=remote_eligibility)
+    assert evaluate_job(facts, candidate).signals.geography.status is expected
+
+
+def test_listed_city_outside_acceptable_locations_without_work_mode_is_unknown_not_compatible() -> None:
+    candidate = make_config(
+        profile={"current_country": "Spain"},
+        preferences={"acceptable_locations": ["Madrid", "Málaga"], "remote_preference": "ANY"},
+    )
+    barcelona = facts_for(location="Barcelona, Spain", remote_policy=None, remote_eligibility="UNKNOWN")
+    madrid = facts_for(location="Madrid, Spain", remote_policy=None, remote_eligibility="UNKNOWN")
+
+    assert evaluate_job(barcelona, candidate).signals.geography.status is SignalStatus.UNKNOWN
+    assert evaluate_job(madrid, candidate).signals.geography.status is SignalStatus.COMPATIBLE
 
 
 def test_remote_dash_us_state_is_united_states() -> None:

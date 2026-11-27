@@ -131,6 +131,10 @@ def test_complete_description_without_years_keeps_apply_when_accessibility_is_st
 
     evaluation.jev_signals = {**evaluation.jev_signals, "experience_accessibility": {"value": 0.55}}
     db_session.commit()
+    assert opportunities.get_opportunity(db_session, job.id, candidate).decision is FinalDecision.APPLY
+
+    evaluation.jev_signals = {**evaluation.jev_signals, "experience_accessibility": {"value": 0.45}}
+    db_session.commit()
     assert opportunities.get_opportunity(db_session, job.id, candidate).decision is FinalDecision.REVIEW
 
 

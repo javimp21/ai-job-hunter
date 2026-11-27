@@ -64,15 +64,22 @@ _TITLE_ALIASES = {
     "sr": "senior",
     "middle": "mid",
     "developer": "engineer",
-    # Internship words in German/Spanish titles map to the intern seniority.
+    # Internship / apprenticeship words map to the intern seniority.
+    "internship": "intern",
+    "internships": "intern",
+    "apprentice": "intern",
+    "apprenticeship": "intern",
     "praktikum": "intern",
     "praktikant": "intern",
     "werkstudent": "intern",
+    "stagiaire": "intern",
     # Executive titles sit at the top of the seniority scale.
     "chief": "head",
     "vp": "head",
     "becario": "intern",
     "becaria": "intern",
+    "beca": "intern",
+    "practicas": "intern",
 }
 _GENERIC_PATH_SEGMENTS = {"", "job", "jobs", "career", "careers", "apply", "application", "applications"}
 _JOB_PATH_MARKERS = {"job", "jobs", "role", "roles", "position", "positions", "opening", "openings"}

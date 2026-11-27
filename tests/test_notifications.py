@@ -608,6 +608,15 @@ def test_unknown_work_mode_in_acceptable_location_alerts_unless_remote_only(db_s
     _install_opportunities(monkeypatch, [barcelona])
     assert preview_notifications(db_session, willing, review_threshold=70) == []
 
+    unknown_geo = dataclasses.replace(
+        item,
+        location=None,
+        remote_policy=None,
+        deterministic_result={"signals": {"geography": {"status": "UNKNOWN"}}},
+    )
+    _install_opportunities(monkeypatch, [unknown_geo])
+    assert preview_notifications(db_session, willing, review_threshold=70) == []
+
 
 
 def _seed_job(session, company: str, title: str, decision: str = "REVIEW"):

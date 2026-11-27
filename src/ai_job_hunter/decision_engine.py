@@ -83,7 +83,7 @@ def projection_blocks_apply(
         return True
     signal = jev_signals.get("experience_accessibility")
     value = signal.get("value") if isinstance(signal, Mapping) else None
-    return not (isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0.60)
+    return not (isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0.50)
 
 
 class FinalDecision(StrEnum):

@@ -122,7 +122,7 @@ _COUNTRIES = (
     _Country("Spain", ("spain", "españa", "es")),
     _Country("United States", ("united states of america", "united states", "usa", "us")),
     _Country("Canada", ("canada", "ca")),
-    _Country("United Kingdom", ("united kingdom", "great britain", "uk", "gb")),
+    _Country("United Kingdom", ("united kingdom", "northern ireland", "great britain", "uk", "gb")),
     _Country("Ireland", ("ireland", "ie")),
     _Country("Germany", ("germany", "de")),
     _Country("France", ("france", "fr")),
@@ -888,7 +888,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
                 SignalStatus.COMPATIBLE,
                 "Offer location matches the candidate's current city.",
             )
-        return _assess_country_restriction(
+        country_check = _assess_country_restriction(
             offer_countries,
             current_countries,
             relocation_countries,
@@ -896,6 +896,12 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
             preferences,
             mode="listed",
         )
+        if preferences.acceptable_locations and country_check.status is SignalStatus.COMPATIBLE:
+            return SignalAssessment(
+                SignalStatus.UNKNOWN,
+                f"Listed location '{facts.location}' is outside acceptable_locations and work mode is unknown.",
+            )
+        return country_check
 
     return SignalAssessment(
         SignalStatus.UNKNOWN,
@@ -1127,18 +1133,23 @@ def _countries_in(values: Iterable[str | None]) -> set[str]:
         if not value:
             continue
         folded = value.casefold()
+        # "Northern Ireland" is part of the United Kingdom, not the Republic of Ireland.
+        scan_folded = folded
+        if re.search(r"\bnorthern\s+ireland\b", scan_folded):
+            result.add("United Kingdom")
+            scan_folded = re.sub(r"\bnorthern\s+ireland\b", " ", scan_folded)
         for alias, pattern in _COUNTRY_PATTERNS:
             if len(alias) == 2:
                 # A two-letter code only counts when written as one ("Berlin, DE"): the word "de" in
                 # "Esplugues de Llobregat" or "it"/"no"/"at" in free text are not countries.
                 if _CODE_PATTERNS[alias].search(value):
                     result.add(_ALIAS_TO_COUNTRY[alias])
-            elif pattern.search(folded):
+            elif pattern.search(scan_folded):
                 result.add(_ALIAS_TO_COUNTRY[alias])
-        if _US_CITY.search(folded) or _US_STATE_SUFFIX.search(value):
+        if _US_CITY.search(scan_folded) or _US_STATE_SUFFIX.search(value):
             result.add("United States")
         for pattern, country in _FOREIGN_CITIES:
-            if pattern.search(folded):
+            if pattern.search(scan_folded):
                 result.add(country)
     return result
 
@@ -1174,8 +1185,8 @@ _FOREIGN_CITIES = tuple(
             "burgos|toledo|badajoz|cáceres|caceres|tarragona|girona|lleida|reus|sabadell|terrassa|mataró|mataro",
             "Spain",
         ),
-        ("london|manchester|edinburgh", "United Kingdom"),
-        ("paris", "France"),
+        ("london|manchester|edinburgh|belfast|birmingham|glasgow|bristol|leeds|oxford|sheffield|liverpool|newcastle|cardiff", "United Kingdom"),
+        ("paris|lyon|toulouse|marseille|bordeaux|lille|nice|nantes", "France"),
         ("berlin|munich|münchen|hamburg", "Germany"),
         ("amsterdam|rotterdam|utrecht|eindhoven|the hague|den haag|delft|leiden", "Netherlands"),
         # Native country names and Dutch provinces / Swiss cantons as job sites write them.
@@ -1184,15 +1195,42 @@ _FOREIGN_CITIES = tuple(
         ("dublin|cork|galway|limerick", "Ireland"),
         ("tel aviv|tel-aviv", "Israel"),
         ("toronto|vancouver|montreal|montréal", "Canada"),
-        ("bangalore|bengaluru|pune|hyderabad|gurgaon|gurugram", "India"),
+        ("bangalore|bengaluru|pune|hyderabad|gurgaon|gurugram|mumbai|new delhi|delhi|chennai|noida|kolkata", "India"),
         ("singapore", "Singapore"),
         ("tokyo", "Japan"),
         ("seoul", "South Korea"),
         ("sydney|melbourne", "Australia"),
+        ("auckland|wellington", "New Zealand"),
         ("zurich|zürich|geneva|genève|geneve|lausanne|basel|bern|zug", "Switzerland"),
         ("stockholm", "Sweden"),
-        ("warsaw|kraków|krakow", "Poland"),
+        ("warsaw|kraków|krakow|katowice|gdansk|gdańsk|wroclaw|wrocław|poznan|poznań|lodz|łódź", "Poland"),
         ("lisbon|lisboa|porto", "Portugal"),
+        ("milan|milano|rome|roma|turin|torino|bologna|florence|firenze", "Italy"),
+        ("prague|praha|brno", "Czechia"),
+        ("budapest", "Hungary"),
+        ("bucharest|bucurești|cluj", "Romania"),
+        ("sofia", "Bulgaria"),
+        ("vienna|wien|graz", "Austria"),
+        ("athens|thessaloniki", "Greece"),
+        ("riyadh|jeddah", "Saudi Arabia"),
+        ("dubai|abu dhabi", "United Arab Emirates"),
+        ("doha", "Qatar"),
+        ("cairo", "Egypt"),
+        ("casablanca", "Morocco"),
+        ("cape town|johannesburg", "South Africa"),
+        ("lagos", "Nigeria"),
+        ("nairobi", "Kenya"),
+        ("shanghai|beijing|shenzhen|guangzhou", "China"),
+        ("bangkok", "Thailand"),
+        ("manila", "Philippines"),
+        ("jakarta", "Indonesia"),
+        ("kuala lumpur", "Malaysia"),
+        ("ho chi minh|hanoi", "Vietnam"),
+        ("sao paulo|são paulo|rio de janeiro", "Brazil"),
+        ("buenos aires", "Argentina"),
+        ("mexico city|ciudad de mexico|ciudad de méxico", "Mexico"),
+        ("bogota|bogotá", "Colombia"),
+        ("lima", "Peru"),
     )
 )
 
@@ -1210,14 +1248,20 @@ def _remote_region_countries(location: str | None) -> set[str]:
         result.update(_EUROPE_COUNTRIES)
     if re.search(r"\bemea\b", folded):
         result.update(_EMEA_COUNTRIES)
-    if re.search(r"\b(?:apac|asia[\s-]+pacific)\b", folded):
+    if re.search(r"\b(?:apac|asia[\s-]+pacific|asia|anz|oceania)\b", folded):
         result.update(_APAC_COUNTRIES)
+    if re.search(r"\b(?:mena|middle\s+east(?:\s+and\s+north\s+africa)?)\b", folded):
+        result.update(_MENA_COUNTRIES)
+    if re.search(r"\bafrica\b", folded):
+        result.update(_AFRICA_COUNTRIES)
     if re.search(r"\b(?:amer|americas|latam|latin america|north america|south america)\b", folded):
         result.update(_AMERICAS_COUNTRIES)
     return result
 
 
 _AMERICAS_COUNTRIES = {"United States", "Canada", "Mexico", "Brazil", "Argentina"}
+_MENA_COUNTRIES = {"Saudi Arabia", "United Arab Emirates", "Qatar", "Egypt", "Morocco", "Israel", "Turkey"}
+_AFRICA_COUNTRIES = {"South Africa", "Egypt", "Nigeria", "Kenya", "Morocco"}
 
 
 def _assess_country_restriction(
