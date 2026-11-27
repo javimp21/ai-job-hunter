@@ -834,6 +834,8 @@ class DecisionCache:
 
     def __init__(self, path: str | Path = DEFAULT_CACHE_PATH) -> None:
         self.path = Path(path)
+        self._entries: dict[str, Mapping[str, object]] | None = None
+        self._stat: tuple[int, int, int] | None = None
 
     def key_for(
         self,
@@ -877,7 +879,7 @@ class DecisionCache:
         return key in self._read_entries()
 
     def set(self, key: str, result: JobDecisionResult) -> None:
-        entries = self._read_entries()
+        entries = dict(self._read_entries())
         entries[key] = result.model_dump(mode="json")
         payload = {
             "format": CACHE_FORMAT,
@@ -900,6 +902,9 @@ class DecisionCache:
                 json.dump(payload, temporary_file, ensure_ascii=False, indent=2)
                 temporary_file.write("\n")
             temporary_path.replace(self.path)
+            stat = self.path.stat()
+            self._entries = entries
+            self._stat = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
         except (OSError, TypeError, ValueError) as error:
             raise JobDecisionError(f"Cannot write private decision cache '{self.path}': {error}") from error
         finally:
@@ -908,8 +913,21 @@ class DecisionCache:
 
     def _read_entries(self) -> dict[str, Mapping[str, object]]:
         try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            self._entries = None
+            self._stat = None
+            return {}
+        except OSError as error:
+            raise JobDecisionError(f"Cannot read private decision cache '{self.path}': {error}") from error
+        stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        if self._entries is not None and self._stat == stamp:
+            return self._entries
+        try:
             raw = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
+            self._entries = None
+            self._stat = None
             return {}
         except (OSError, UnicodeDecodeError) as error:
             raise JobDecisionError(f"Cannot read private decision cache '{self.path}': {error}") from error
@@ -926,7 +944,9 @@ class DecisionCache:
             or not isinstance(payload.get("entries"), dict)
         ):
             raise JobDecisionError(f"Decision cache '{self.path}' has an unsupported format or version.")
-        return payload["entries"]
+        self._entries = payload["entries"]
+        self._stat = stamp
+        return self._entries
 
 
 def _hard_skip(

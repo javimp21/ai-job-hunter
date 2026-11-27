@@ -84,6 +84,7 @@ def run_for_users(
             select(User).where(User.is_owner.is_(False), User.status == UserStatus.ACTIVE.value)
         ).all()
         people = [(user.id, user.telegram_chat_id, user.trial_ends_at) for user in due if user.telegram_chat_id]
+    shared_cache = cache or DecisionCache()
     results: list[UserRunResult] = []
     for user_id, chat_id, trial_ends_at in people:
         result = UserRunResult(user_id=user_id)
@@ -97,7 +98,7 @@ def run_for_users(
                 _run_one(
                     session, provider_for_chat(chat_id), result,
                     user_id=user_id, moment=moment, review_threshold=review_threshold, max_age_days=max_age_days,
-                    engine=engine, cache=cache, direct_postings=direct_postings, liveness=liveness,
+                    engine=engine, cache=shared_cache, direct_postings=direct_postings, liveness=liveness,
                     max_jev_jobs=max_jev_jobs, daily_jev_cap=daily_jev_cap, max_notifications=max_notifications,
                     max_candidates=max_candidates, review_client=review_client, rescan=rescan,
                 )

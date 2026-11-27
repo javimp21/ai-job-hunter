@@ -414,6 +414,45 @@ def test_engine_model_configuration_change_invalidates_cache(tmp_path: Path) -> 
     assert len(second_engine.calls) == 1
 
 
+def test_decision_cache_reuses_in_memory_entries_and_reloads_on_external_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache_path = tmp_path / "decisions.local.json"
+    writer = DecisionCache(cache_path)
+    context = context_for()
+    engine = FakeJobDecisionEngine()
+    first = evaluate_job_decision(context, engine, cache=writer)
+    key = writer.key_for(context, engine.cache_identity)
+
+    reader = DecisionCache(cache_path)
+    reads = 0
+    real_read_text = Path.read_text
+
+    def counting_read_text(self: Path, *args, **kwargs):
+        nonlocal reads
+        if self == cache_path:
+            reads += 1
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counting_read_text)
+    assert reader.contains(key) is True
+    assert reader.contains("missing-key") is False
+    assert reader.get(key) is not None
+    assert reads == 1
+
+    # An external writer modifies the cache file on disk: reader reloads once.
+    second_context = context_for(sample_offer(description="Different backend work."))
+    second_key = writer.key_for(second_context, engine.cache_identity)
+    writer.set(second_key, first)
+    assert reader.contains(second_key) is True
+    assert reads == 2
+
+    # Deleting the file clears the in-memory copy.
+    cache_path.unlink()
+    assert reader.contains(key) is False
+    assert reader.get(key) is None
+
+
 def test_malformed_engine_response_fails_clearly() -> None:
     class MalformedEngine(FakeJobDecisionEngine):
         def evaluate(self, context: JobDecisionContext):
