@@ -1106,9 +1106,10 @@ def _location_matches(location: str | None, allowed: Iterable[str]) -> bool:
     plain_location = _fold_accents(location)
     for value in allowed:
         normalized = " ".join(value.casefold().split())
-        if normalized and normalized in folded_location:
+        plain_value = _fold_accents(value)
+        if normalized and (normalized in folded_location or (plain_value and plain_value in plain_location)):
             return True
-        metro = _METRO_AREAS.get(_fold_accents(value))
+        metro = _METRO_AREAS.get(plain_value)
         if metro is not None and metro.search(plain_location):
             return True
     listing_countries = _countries_in((location,))

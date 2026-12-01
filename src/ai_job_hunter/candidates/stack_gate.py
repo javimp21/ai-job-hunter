@@ -13,7 +13,11 @@ from dataclasses import replace
 
 from ai_job_hunter.candidates.prefilter import JobPreFilterResult, PreFilterDecision
 from ai_job_hunter.candidates.profile import CandidatePreferences
-from ai_job_hunter.candidates.technologies import extract_job_technologies, normalize_technology_list
+from ai_job_hunter.candidates.technologies import (
+    extract_job_technologies,
+    extract_primary_technologies,
+    normalize_technology_list,
+)
 
 # Ways an offer says the person does not need to know its language already.
 _NO_EXPERIENCE_NEEDED = re.compile(
@@ -27,6 +31,8 @@ _NO_EXPERIENCE_NEEDED = re.compile(
     r"|cualquier lenguaje|te formamos|formaci[oó]n a cargo de la empresa",
     re.IGNORECASE,
 )
+# Graduate / early-career programs normally hire on CS fundamentals even without naming a specific language.
+_GRADUATE_TITLE = re.compile(r"\b(?:graduate|new[- ]grad|early[- ]career)\b", re.IGNORECASE)
 
 
 def stack_gate_reason(title: str, description: str | None, preferences: CandidatePreferences) -> str | None:
@@ -35,14 +41,22 @@ def stack_gate_reason(title: str, description: str | None, preferences: Candidat
     core = normalize_technology_list(preferences.core_technologies, sector=preferences.sector)
     if not core:
         return None
-    found, _required = extract_job_technologies(title, description, sector=preferences.sector)
-    if core & set(found):
+    found, required = extract_job_technologies(title, description, sector=preferences.sector)
+    primary = extract_primary_technologies(title, description, sector=preferences.sector)
+    if core & set(primary):
         return None
     if _NO_EXPERIENCE_NEEDED.search(f"{title}\n{description or ''}"):
+        return None
+    if _GRADUATE_TITLE.search(title) and not (set(required) - core):
         return None
     wanted = ", ".join(sorted(preferences.core_technologies))
     if not found:
         return f"The offer names no technology, so nothing shows it uses the candidate's core stack ({wanted})."
+    if core & set(found):
+        return (
+            f"The offer only mentions the candidate's core stack ({wanted}) as a plus/optional, "
+            f"while its primary stack is {', '.join(primary or found)}."
+        )
     return (
         f"The offer asks for {', '.join(found)} but not the candidate's core stack ({wanted}), "
         "and it does not say experience in its own stack is unnecessary."

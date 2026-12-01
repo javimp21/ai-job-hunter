@@ -39,7 +39,7 @@ from ai_job_hunter.candidates.exclusions import apply_exclusions
 from ai_job_hunter.candidates.stack_gate import apply_stack_gate
 from ai_job_hunter.candidates.experience import ExperienceAssessment, ExperienceOutcome
 from ai_job_hunter.candidates.prefilter import SignalStatus, _location_matches
-from ai_job_hunter.candidates.technologies import normalize_technology_list
+from ai_job_hunter.candidates.technologies import extract_primary_technologies, normalize_technology_list
 from ai_job_hunter.connectors.ashby import AshbyConnectorError
 from ai_job_hunter.connectors.factory import build_job_connectors
 from ai_job_hunter.connectors.greenhouse import GreenhouseConnectorError
@@ -1892,6 +1892,12 @@ def _stack_adjustment(context: JobDecisionContext) -> tuple[tuple[int, str], ...
     required = {name.casefold() for name in facts.required_technologies}
     if not mentioned:
         return ()
+    primary_mentioned = {
+        name.casefold()
+        for name in extract_primary_technologies(
+            context.offer.title, context.offer.description, sector=context.candidate.preferences.sector
+        )
+    }
     candidate_own = normalize_technology_list(
         (
             *context.candidate.profile.primary_skills,
@@ -1903,7 +1909,7 @@ def _stack_adjustment(context: JobDecisionContext) -> tuple[tuple[int, str], ...
     core = {name.casefold() for name in stack.core}
     adjacent = {name.casefold() for name in stack.adjacent}
     penalized = {name.casefold() for name in stack.penalized} - candidate_own
-    if mentioned & core:
+    if primary_mentioned & core:
         return ((stack.core_bonus, f"usa tu stack {stack.core_label} (+{stack.core_bonus})"),)
     if mentioned & adjacent or not mentioned & penalized:
         return ()

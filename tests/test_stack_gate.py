@@ -49,6 +49,46 @@ def test_the_gate_is_off_without_core_technologies() -> None:
     assert stack_gate_reason("Frontend Developer", "React only.", CandidatePreferences()) is None
 
 
+def test_optional_plus_mentions_do_not_satisfy_core_stack_or_earn_core_bonus() -> None:
+    from test_opportunity_service import _candidate, _offer
+
+    from ai_job_hunter.candidates.technologies import extract_primary_technologies
+    from ai_job_hunter.domain.normalized_job import NormalizedJob
+    from ai_job_hunter.services import opportunities
+
+    epiroc_desc = (
+        "Go and Kotlin are our main programming languages. Experience with Go or Kotlin is expected.\n"
+        "It's also a plus if you've worked with 3D visualization using Unity/C#, Java, React, gRPC."
+    )
+    assert extract_primary_technologies("Software Developer - Mining Safety", epiroc_desc) == ("go", "kotlin")
+    java_py = CandidatePreferences(core_technologies=["Java", "Spring Boot", "Spring", "Python"])
+    reason = stack_gate_reason("Software Developer - Mining Safety", epiroc_desc, java_py)
+    assert reason is not None and "plus/optional" in reason
+
+    section_desc = "Requirements:\nBuild microservices in Go and Rust.\nNice to have:\nJava, Spring Boot."
+    assert stack_gate_reason("Backend Engineer", section_desc, java_py) is not None
+    assert stack_gate_reason("Backend Engineer", "Build backend APIs in Python and FastAPI.", java_py) is None
+    assert stack_gate_reason("Software Engineer, New Grad", "Strong CS fundamentals and algorithms.", java_py) is None
+    assert stack_gate_reason(
+        "Graduate Backend Engineer", "Required: C# and .NET in production.", java_py
+    ) is not None
+
+    # A mention of Java only inside a "plus" sentence must not earn the +5 core bonus either.
+    offer = NormalizedJob.model_validate(
+        _offer("role-plus").model_dump() | {"title": "Software Developer", "description": "Go and Rust backend. Java is a plus."}
+    )
+    prepared = opportunities._prepare_offer(offer, _candidate(), engine_identity="offline")
+    assert sum(points for points, _label in opportunities._stack_adjustment(prepared.context)) == 0
+
+
+def test_accent_insensitive_hub_location_matching() -> None:
+    from ai_job_hunter.candidates.prefilter import _location_matches
+
+    assert _location_matches("Zürich, Switzerland", ["Zurich"]) is True
+    assert _location_matches("Malaga, Spain", ["Málaga"]) is True
+    assert _location_matches("Luleå, Sweden", ["Stockholm"]) is False
+
+
 def test_an_offer_outside_the_strict_stack_is_rejected_before_jev() -> None:
     from test_opportunity_service import _candidate, _offer
 

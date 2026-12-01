@@ -97,6 +97,24 @@ _REQUIRED_AFTER = re.compile(
     r"^\s*(?:is\s+)?a\s+must\b",
     re.IGNORECASE,
 )
+_OPTIONAL_CLAUSE = re.compile(
+    r"\b(?:nice\s+to\s+have|a\s+plus|also\s+a\s+plus|bonus(?:\s+points?)?|preferred|desirable|"
+    r"welcome\s+but\s+not\s+required|not\s+required|optional|valorable|deseable|se\s+valorar[aá]|"
+    r"un\s+plus|como\s+extra|good\s+to\s+have)\b",
+    re.IGNORECASE,
+)
+_OPTIONAL_HEADING = re.compile(
+    r"^\s*(?:nice\s+to\s+have|good\s+to\s+have|bonus(?:\s+points?)?|preferred(?:\s+(?:skills|qualifications|experience))?|"
+    r"desired(?:\s+(?:skills|qualifications|experience))?|additional\s+(?:skills|qualifications|experience)|"
+    r"deseables?|valorables?|se\s+valorar[aá]|plus)\s*:?\s*$",
+    re.IGNORECASE,
+)
+_PRIMARY_HEADING = re.compile(
+    r"^\s*(?:requirements?|qualifications?|minimum\s+qualifications?|required(?:\s+(?:skills|qualifications|experience))?|"
+    r"must\s+have|what\s+you(?:'ll|ll)?\s+(?:need|bring)|your\s+(?:profile|mission|role)|responsibilities|"
+    r"about\s+the\s+role|requisitos|lo\s+que\s+buscamos|tu\s+perfil|tech\s+stack)\s*:?\s*$",
+    re.IGNORECASE,
+)
 
 TECHNOLOGY_FAMILY: dict[str, str] = {
     "java": "language",
@@ -231,6 +249,92 @@ def extract_job_technologies(
                for match in description_matches):
             required.add(canonical)
     return tuple(sorted(found)), tuple(sorted(required))
+
+
+def extract_primary_technologies(
+    title: str,
+    description: str | None,
+    *,
+    sector: str = "software",
+) -> tuple[str, ...]:
+    """Return technologies mentioned outside optional / 'nice to have' / 'a plus' clauses."""
+
+    description_text = description or ""
+    optional_ranges = _optional_section_ranges(description_text)
+    found: set[str] = set()
+    for canonical, patterns in _technology_patterns(sector):
+        title_matches = [match for pattern in patterns for match in pattern.finditer(title)]
+        description_matches = [
+            match for pattern in patterns for match in pattern.finditer(description_text)
+        ]
+        if canonical == "go":
+            title_matches.extend(
+                match
+                for match in _GO_WORD.finditer(title)
+                if _is_contextual_go(title, match.start(), match.end())
+            )
+            description_matches.extend(
+                match
+                for match in _GO_WORD.finditer(description_text)
+                if _is_contextual_go(description_text, match.start(), match.end())
+            )
+        if title_matches or any(
+            not _is_optional_mention(description_text, match.start(), match.end(), optional_ranges)
+            for match in description_matches
+        ):
+            found.add(canonical)
+    return tuple(sorted(found))
+
+
+def _optional_section_ranges(text: str) -> tuple[tuple[int, int], ...]:
+    """Character ranges of sections headed 'Nice to have' / 'Preferred' / 'Bonus'."""
+
+    if not text:
+        return ()
+    ranges: list[tuple[int, int]] = []
+    in_optional = False
+    section_start = 0
+    pos = 0
+    for line in text.splitlines(keepends=True):
+        stripped = line.strip().lstrip("•*-–—# ")
+        if len(stripped) <= 60:
+            if _OPTIONAL_HEADING.match(stripped):
+                if not in_optional:
+                    in_optional = True
+                    section_start = pos
+            elif in_optional and _PRIMARY_HEADING.match(stripped):
+                ranges.append((section_start, pos))
+                in_optional = False
+        pos += len(line)
+    if in_optional:
+        ranges.append((section_start, pos))
+    return tuple(ranges)
+
+
+def _is_optional_mention(
+    text: str, start: int, end: int, optional_ranges: tuple[tuple[int, int], ...]
+) -> bool:
+    if any(low <= start < high for low, high in optional_ranges):
+        return True
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", end)
+    line = text[line_start : len(text) if line_end < 0 else line_end]
+    rel_start = start - line_start
+    rel_end = end - line_start
+    # Protect dots inside names like Node.js and .NET when locating sentence boundaries.
+    masked = re.sub(r"(?<=\w)\.(?=\w)", "_", line)
+    sent_start = max(
+        masked.rfind(".", 0, rel_start),
+        masked.rfind("!", 0, rel_start),
+        masked.rfind("?", 0, rel_start),
+        masked.rfind(";", 0, rel_start),
+    ) + 1
+    sent_ends = [
+        idx for sep in (".", "!", "?", ";") if (idx := masked.find(sep, rel_end)) >= 0
+    ]
+    sent_end = min(sent_ends) if sent_ends else len(line)
+    sentence = line[sent_start:sent_end]
+    return _OPTIONAL_CLAUSE.search(sentence) is not None
 
 
 def _is_explicitly_required(text: str, start: int, end: int) -> bool:
