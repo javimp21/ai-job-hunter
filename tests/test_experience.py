@@ -276,3 +276,20 @@ def test_incompatible_experience_skips_jev_and_cache(tmp_path):
     result = evaluate_job_decision(context, NeverEngine(), cache=cache)
     assert result.final_decision is FinalDecision.SKIP
     assert not cache.path.exists()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "In the next five years, more than 40 countries will mandate electronic invoicing.",
+        "We plan to double the team over the coming 3 years.",
+        "En los próximos 5 años abriremos diez oficinas.",
+    ],
+)
+def test_the_companys_plans_are_not_a_requirement(text: str) -> None:
+    assert extract_experience_requirements(text) == ()
+
+
+def test_a_requirement_next_to_a_plan_is_still_read() -> None:
+    found = extract_experience_requirements("You have 3+ years of experience and want to grow in the next five years.")
+    assert [item.minimum_years for item in found] == [Decimal("3")]
