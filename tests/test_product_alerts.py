@@ -155,7 +155,33 @@ def test_an_unconfirmed_place_alerts_only_when_the_posting_seems_to_allow_it(db_
     previews = preview_notifications(db_session, _person())
 
     assert len(previews) == alerts
-    assert all("no confirma si puedes trabajar desde España" in preview.message for preview in previews)
+    assert all("parece admitir España o Europa: confírmalo" in preview.message for preview in previews)
+
+
+@pytest.mark.parametrize(
+    ("place", "said", "unsaid"),
+    [
+        ("yes", "parece admitir España o Europa", "no confirma si puedes"),
+        ("unclear", "no confirma si puedes trabajar desde España", "parece admitir"),
+        (None, "no confirma si puedes trabajar desde España", "parece admitir"),
+    ],
+)
+def test_the_message_about_an_unknown_place_follows_what_the_evaluator_read(place, said, unsaid):
+    item = _opportunity(uuid4(), FinalDecision.REVIEW, 85)
+    if place:
+        item = _assessed(item, place_eligibility=place)
+    unknown = {"signals": {"geography": {"status": "UNKNOWN"}}}
+    message = format_notification_message(
+        dataclasses.replace(item, location="Remote job", remote_policy="REMOTE", deterministic_result=unknown)
+    )
+    assert said in message and unsaid not in message
+
+
+def test_a_known_place_needs_no_note_about_it():
+    item = _assessed(_opportunity(uuid4(), FinalDecision.REVIEW, 85), place_eligibility="yes")
+    known = {"signals": {"geography": {"status": "COMPATIBLE"}}}
+    message = format_notification_message(dataclasses.replace(item, deterministic_result=known))
+    assert "parece admitir" not in message and "no confirma si puedes" not in message
 
 
 def test_portal_snippets_alert_only_in_a_sector_with_a_focus_and_say_so(db_session, monkeypatch):

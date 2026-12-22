@@ -1236,7 +1236,14 @@ def format_notification_message(
         lines.append("🚩 " + "; ".join(flags))
     warning = _location_warning(item, candidate)
     if warning is None and _geography_unknown(item):
-        warning = "⚠️ El anuncio no confirma si puedes trabajar desde España: compruébalo antes de aplicar."
+        if assessment.get("place_eligibility") == PlaceEligibility.YES.value:
+            # The evaluator's reading of the text: a hint, so it never says the place is confirmed.
+            warning = (
+                "📌 La ficha no aclara desde dónde se puede trabajar. Según el texto del anuncio, parece admitir "
+                "España o Europa: confírmalo al leerlo."
+            )
+        else:
+            warning = "⚠️ El anuncio no confirma si puedes trabajar desde España: compruébalo antes de aplicar."
     if warning:
         lines.extend(["", warning])
     if _is_snippet_portal(item.url):
