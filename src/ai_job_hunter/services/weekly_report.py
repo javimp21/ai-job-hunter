@@ -8,6 +8,7 @@ suggestions are plain rules over those same figures.
 
 from __future__ import annotations
 
+import html
 import statistics
 from collections import Counter
 from dataclasses import dataclass, replace
@@ -28,11 +29,20 @@ from ai_job_hunter.models import (
     OpportunityNotification,
     ReportDelivery,
 )
-from ai_job_hunter.services.digest import DIGEST_CHANNEL, _aware, _failing_sources
+from ai_job_hunter.sectors.engine import get_template
+from ai_job_hunter.services.digest import (
+    DIGEST_CHANNEL,
+    DIGEST_MIN_PRIORITY,
+    _aware,
+    _failing_sources,
+    _jobs_with_rows,
+)
 from ai_job_hunter.services.notifications import (
     TELEGRAM_CHANNEL,
     NotificationProvider,
     _html,
+    _job_identity,
+    _safe_public_url,
 )
 from ai_job_hunter.services.opportunities import Opportunity, list_opportunities
 
@@ -42,6 +52,7 @@ FEED_CHUNK = 1000  # stored offers turned into feed rows at a time
 # A weekly timer can drift by a few hours; 6 days still means "once a week".
 WEEKLY_MIN_INTERVAL = timedelta(days=6)
 TOP_N = 5
+NOT_ALERTED_TOP_N = 8
 TECH_TOP_N = 8
 # Suggestion thresholds: a pattern needs enough jobs/reviews to be worth saying.
 MIN_TECH_JOBS = 3
@@ -109,6 +120,8 @@ class WeeklyReport:
     reasons_down: tuple[tuple[str, int], ...]
     failing_sources: tuple[str, ...]
     suggestions: tuple[str, ...]
+    # Good offers of the week that were not alerted, best first. Only for a sector with a focus, whose report is short.
+    not_alerted: tuple[Opportunity, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +204,11 @@ def build_weekly_report(
         reasons_down=_reason_counts(dismissed),
         failing_sources=tuple(_failing_sources(session)),
         suggestions=(),
+        not_alerted=(
+            _not_alerted(session, relevant)
+            if get_template(candidate.preferences.sector).template.focus is not None
+            else None
+        ),
     )
     return _with_suggestions(report, len(relevant), _tech_counts(relevant, stack, None))
 
@@ -208,6 +226,13 @@ def format_weekly_message(report: WeeklyReport) -> str:
         f"🔥 {report.apply} APPLY · 👀 {report.review} REVIEW",
         f"📨 {report.alerts_sent} alertas · 🗞️ {report.digest_items} en resúmenes diarios",
     ]
+
+    if report.not_alerted is not None:
+        lines += ["", "<b>Las mejores que no llegaron como alerta</b>"]
+        lines += [_not_alerted_line(item) for item in report.not_alerted] or ["Ninguna esta semana."]
+        if report.failing_sources:
+            lines += ["", "⚠️ <b>Fuentes que fallan:</b> " + _html(", ".join(report.failing_sources), 500)]
+        return "\n".join(lines)
 
     if report.top_companies:
         lines += ["", "<b>Empresas con más ofertas relevantes</b>", _ranking(report.top_companies)]
@@ -290,6 +315,31 @@ def send_weekly(
     )
     session.commit()
     return WeeklyResult("sent", report, message)
+
+
+def _not_alerted(session: Session, relevant: list[Opportunity]) -> tuple[Opportunity, ...]:
+    already = _jobs_with_rows(session, {item.job_id for item in relevant})
+    waiting = [
+        item
+        for item in relevant
+        if item.job_id not in already
+        and item.application_status is None
+        and item.review_state is not HumanReviewStatus.DISMISSED
+        and not item.foreign_language
+        and (item.priority or 0) >= DIGEST_MIN_PRIORITY
+    ]
+    unique: dict = {}
+    for item in sorted(waiting, key=lambda item: -(item.priority or 0)):
+        unique.setdefault(_job_identity(item), item)
+    return tuple(list(unique.values())[:NOT_ALERTED_TOP_N])
+
+
+def _not_alerted_line(item: Opportunity) -> str:
+    title = _html(item.title, 110)
+    if url := _safe_public_url(item.url):
+        title = f'<a href="{html.escape(url, quote=True)}">{title}</a>'
+    place = _html(item.location, 60) if item.location else "ubicación no indicada"
+    return f"• [{item.priority}] {title} · {_html(item.company, 80)} · {place}"
 
 
 def _is_relevant(item: Opportunity) -> bool:

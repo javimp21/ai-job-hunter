@@ -72,7 +72,7 @@ def ingest_job(session: Session, offer: NormalizedJob) -> IngestionResult:
                 job_source_id=existing_source.id,
                 company_id=job.company_id,
                 refreshed=True,
-                materially_changed=previous_inputs != _offer_material_inputs(offer),
+                materially_changed=previous_inputs != _source_material_inputs(existing_source),
             )
 
         candidates = _find_plausible_candidates(session, offer)
@@ -462,7 +462,11 @@ def _refresh_source(source: JobSource, offer: NormalizedJob, *, is_new: bool) ->
     # These fields describe the current provider snapshot, so missing values
     # must clear stale values when an existing posting changes.
     source.source_title = offer.title
-    source.source_description = offer.description
+    # The exception is a posting that comes without its text: no real posting is empty, so the detail request failed
+    # or was skipped. What that page said before (text and contract type) is kept.
+    without_detail = not offer.description and bool(source.source_description)
+    if not without_detail:
+        source.source_description = offer.description
     source.source_location = offer.location
     if offer.raw_metadata is not None:
         source.raw_metadata = offer.raw_metadata
@@ -470,7 +474,8 @@ def _refresh_source(source: JobSource, offer: NormalizedJob, *, is_new: bool) ->
     source.salary_max = offer.salary_max
     source.salary_currency = offer.currency
     source.salary_period = offer.salary_period.value if offer.salary_period else None
-    source.employment_type = offer.employment_type.value if offer.employment_type else None
+    if offer.employment_type is not None or not without_detail:
+        source.employment_type = offer.employment_type.value if offer.employment_type else None
     source.remote_policy = offer.remote_policy.value if offer.remote_policy else None
     source.remote_eligibility = offer.remote_eligibility.value
     source.published_at = offer.published_at

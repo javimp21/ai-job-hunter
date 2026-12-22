@@ -13,6 +13,7 @@ import re
 import sys
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -33,10 +34,8 @@ from ai_job_hunter.candidates import (
     JobFacts,
     JobPreFilterResult,
     PreFilterDecision,
-    evaluate_job,
 )
-from ai_job_hunter.candidates.exclusions import apply_exclusions
-from ai_job_hunter.candidates.stack_gate import apply_stack_gate
+from ai_job_hunter.candidates.role_focus import company_in, needs_relocation, screen_offer
 from ai_job_hunter.candidates.experience import ExperienceAssessment, ExperienceOutcome
 from ai_job_hunter.candidates.prefilter import SignalStatus, _location_matches
 from ai_job_hunter.candidates.technologies import extract_primary_technologies, normalize_technology_list
@@ -54,6 +53,7 @@ from ai_job_hunter.connectors.personio import PersonioConnectorError
 from ai_job_hunter.connectors.workable import WorkableConnectorError
 from ai_job_hunter.connectors.workday import WorkdayConnectorError
 from ai_job_hunter.decision_engine import (
+    CompanyType,
     POLICY_VERSION_V2,
     DecisionCache,
     FinalDecision,
@@ -94,11 +94,13 @@ from ai_job_hunter.models import (
 )
 from ai_job_hunter.models.company import Company
 from ai_job_hunter.models.outreach import Outreach, OutreachStatus
+from ai_job_hunter.models.usage import UsageEvent
 from ai_job_hunter.models.user import User, UserProfile, UserStatus
 from ai_job_hunter.outreach.recommendations import (
     OutreachRecommendation,
     recommend_outreach,
 )
+from ai_job_hunter.services import usage
 from ai_job_hunter.services.company_intelligence import (
     CompanyMonitorFilters,
     get_company_facts_for_job,
@@ -130,6 +132,8 @@ from ai_job_hunter.sectors.engine import get_template, list_sector_ids
 
 
 _ENGINE_NAME = "typesafe-jev"
+_CLAUDE_ENGINE_NAME = "anthropic-claude"
+_MAX_DAILY_ATTEMPTS_PER_JOB = 3  # an offer the provider keeps refusing must not use up the day's limit
 _DETERMINISTIC_ENGINE_NAME = "deterministic-prefilter"
 # v5 (2026-10-04): FDE/AI target families, metro areas, hardware titles, more
 # countries, and APPLY allowed when a posting states no experience years.
@@ -364,12 +368,12 @@ def refresh_opportunities(
         return summary
 
     active_cache = cache or DecisionCache()
-    active_engine = engine or JevJobDecisionEngine()
+    active_engine = engine or _default_engine()
     # Validate a user-supplied engine's cache identity before mutating the DB.
     try:
         engine_identity = active_engine.cache_identity
     except Exception as error:
-        raise OpportunityServiceError(f"Cannot initialize Jev engine ({type(error).__name__}).") from error
+        raise OpportunityServiceError(f"Cannot initialize the decision engine ({type(error).__name__}).") from error
 
     prepared_by_job: dict[UUID, dict[str, _PreparedOffer]] = {}
     # Only ids: loading every job (and its sources) into the session made each
@@ -537,11 +541,11 @@ def reevaluate_jobs(
     _require_clean_session_for_owned_transactions(session)
 
     active_cache = cache or DecisionCache()
-    active_engine = engine or JevJobDecisionEngine()
+    active_engine = engine or _default_engine()
     try:
         engine_identity = active_engine.cache_identity
     except Exception as error:
-        raise OpportunityServiceError(f"Cannot initialize Jev engine ({type(error).__name__}).") from error
+        raise OpportunityServiceError(f"Cannot initialize the decision engine ({type(error).__name__}).") from error
 
     jobs = {
         job.id: job
@@ -635,6 +639,11 @@ def _evaluate_prepared(
             decision=decision,
         ))
 
+    # An engine with a daily limit has every attempt written down before it is made, so a crash or a provider that
+    # keeps failing cannot go over it.
+    daily_limit = getattr(engine, "daily_attempt_limit", None)
+    attempts = _attempts_today(session) if daily_limit is not None else Counter()
+
     jev_calls = 0
     for item in prepared:
         existing = _evaluation_for_fingerprint(session, item)
@@ -688,7 +697,7 @@ def _evaluate_prepared(
                 record(item, EvaluationOutcome.PENDING_ERROR)
                 continue
             summary.jev_cache_hits += 1
-            _persist_evaluation(session, item, result, engine_name=_ENGINE_NAME)
+            _persist_evaluation(session, item, result, engine_name=_engine_name(engine_identity))
             _count_decision(summary, result.final_decision)
             record(item, EvaluationOutcome.CACHE_HIT, result.final_decision.value)
             continue
@@ -734,6 +743,16 @@ def _evaluate_prepared(
                 record(item, EvaluationOutcome.PENDING_BUDGET)
             continue
 
+        if daily_limit is not None and (
+            attempts.total() >= daily_limit or attempts[_required_job_id(item)] >= _MAX_DAILY_ATTEMPTS_PER_JOB
+        ):
+            if not dry_run:
+                _persist_pending(session, item, engine_identity, "Pending: daily evaluation limit reached.")
+            summary.pending += 1
+            summary.pending_budget += 1
+            record(item, EvaluationOutcome.PENDING_BUDGET)
+            continue
+
         # Count the attempt before calling out so provider failures cannot
         # exceed the configured number of attempted new requests.
         jev_calls += 1
@@ -741,6 +760,10 @@ def _evaluate_prepared(
             record(item, EvaluationOutcome.JEV_CALL)
             continue
         summary.jev_calls += 1
+        if daily_limit is not None:
+            attempts[_required_job_id(item)] += 1
+            with session.begin():
+                usage.record_usage(session, usage.EVALUATION, _required_job_id(item))
         try:
             result = evaluate_job_decision(
                 item.context,
@@ -757,7 +780,7 @@ def _evaluate_prepared(
             record(item, EvaluationOutcome.PENDING_ERROR)
             continue
         summary.jev_evaluated += 1
-        _persist_evaluation(session, item, result, engine_name=_ENGINE_NAME)
+        _persist_evaluation(session, item, result, engine_name=_engine_name(engine_identity))
         _count_decision(summary, result.final_decision)
         record(item, EvaluationOutcome.JEV_CALL, result.final_decision.value)
 
@@ -930,8 +953,10 @@ def list_opportunities(
         if decision is not None and final_decision is not decision:
             continue
         answers = evaluation.jev_signals if evaluation and not stale else None
-        score = _priority(answers)
-        adjustments = _priority_adjustments(snapshot.context) if score is not None else ()
+        score = _priority(answers, candidate.preferences.sector)
+        reasons = evaluation.jev_reasons if evaluation and not stale else None
+        assessment = reasons.get("assessment") if isinstance(reasons, dict) else None
+        adjustments = _priority_adjustments(snapshot.context, assessment) if score is not None else ()
         if score is not None:
             score = min(100, max(0, score + sum(points for points, _label in adjustments)))
         role_relevance = _signal_value(answers, "role_relevance")
@@ -1465,14 +1490,7 @@ def _prepare_offer(
         }
     )
     facts = JobFacts.from_normalized_job(canonical_offer, sector=candidate.preferences.sector)
-    deterministic = apply_stack_gate(
-        apply_exclusions(
-            evaluate_job(facts, candidate), canonical_offer.title, canonical_offer.company_name, candidate.preferences
-        ),
-        canonical_offer.title,
-        canonical_offer.description,
-        candidate.preferences,
-    )
+    deterministic = screen_offer(canonical_offer, facts, candidate)
     context = JobDecisionContext(
         offer=canonical_offer,
         candidate=candidate,
@@ -1549,7 +1567,8 @@ def _prepare_from_source(
         title=title,
         company_name=job.company.name if job.company is not None else None,
         company_website=source.company_website or (job.company.website_url if job.company else None),
-        description=source.source_description,
+        # A source stored without its text still belongs to a job whose text may be known.
+        description=source.source_description or job.description,
         location=source.source_location,
         remote_policy=_enum_or_none(RemotePolicy, source.remote_policy),
         remote_eligibility=_enum_or_default(RemoteEligibility, source.remote_eligibility, RemoteEligibility.UNKNOWN),
@@ -1658,12 +1677,19 @@ def _preference_fields_out_of_fingerprint(candidate: CandidateConfig) -> dict[st
 
 
 def _config_fingerprint(candidate: CandidateConfig, engine_identity: str) -> str:
+    # The focus lists decide what gets rejected, and a rejected offer is not looked at again until this value changes.
+    focus = get_template(candidate.preferences.sector).template.focus
     return _hash_payload(
-        {
+        ({"focus": focus.model_dump(mode="json")} if focus is not None else {})
+        | {
             "candidate": candidate.model_dump(
                 mode="json",
                 # Tuning only reorders results; the default sector adds nothing, so existing fingerprints stay valid.
-                exclude={"tuning": True, "preferences": _preference_fields_out_of_fingerprint(candidate)},
+                exclude={
+                    "tuning": True,
+                    "preferences": _preference_fields_out_of_fingerprint(candidate),
+                    **({} if candidate.profile.projects else {"profile": {"projects": True}}),
+                },
             ),
             "prefilter_version": _PREFILTER_VERSION,
             "rubric_version": rubric_version_for_sector(candidate.preferences.sector),
@@ -1716,6 +1742,8 @@ def _persist_evaluation(
             "reasons": list(result.reasons),
             "review_reasons": [item.model_dump(mode="json") for item in result.review_reasons],
         }
+        if result.assessment is not None:
+            evaluation.jev_reasons["assessment"] = result.assessment.model_dump(mode="json")
         evaluation.evaluated_at = result.evaluated_at
         session.flush()
         return evaluation
@@ -1743,7 +1771,7 @@ def _persist_pending(
                 evaluation_fingerprint=prepared.fingerprint,
                 rubric_version=rubric_version_for_sector(prepared.context.candidate.preferences.sector),
                 policy_version=POLICY_VERSION_V2,
-                engine_name=_ENGINE_NAME,
+                engine_name=_engine_name(engine_identity),
                 engine_configuration=_safe_engine_configuration(engine_identity),
                 config_fingerprint=prepared.config_fingerprint,
                 deterministic_result={},
@@ -1753,7 +1781,7 @@ def _persist_pending(
         evaluation.decision = None
         evaluation.rubric_version = rubric_version_for_sector(prepared.context.candidate.preferences.sector)
         evaluation.policy_version = POLICY_VERSION_V2
-        evaluation.engine_name = _ENGINE_NAME
+        evaluation.engine_name = _engine_name(engine_identity)
         evaluation.engine_configuration = _safe_engine_configuration(engine_identity)
         evaluation.model_version = None
         evaluation.config_fingerprint = prepared.config_fingerprint
@@ -1866,7 +1894,9 @@ SALARY_BONUS_AT_TARGET = 5
 SALARY_BONUS_HIGH = 10
 
 
-def _priority_adjustments(context: JobDecisionContext) -> tuple[tuple[int, str], ...]:
+def _priority_adjustments(
+    context: JobDecisionContext, assessment: dict[str, Any] | None = None
+) -> tuple[tuple[int, str], ...]:
     """Soft preferences that change review order (never eligibility)."""
 
     return (
@@ -1874,7 +1904,20 @@ def _priority_adjustments(context: JobDecisionContext) -> tuple[tuple[int, str],
         + _language_adjustment(context)
         + _salary_adjustment(context)
         + _stack_adjustment(context)
+        + _corporate_adjustment(context, assessment)
     )
+
+
+def _corporate_adjustment(
+    context: JobDecisionContext, assessment: dict[str, Any] | None
+) -> tuple[tuple[int, str], ...]:
+    focus = get_template(context.candidate.preferences.sector).template.focus
+    if focus is None or not focus.corporate_penalty:
+        return ()
+    read_as_corporate = isinstance(assessment, dict) and assessment.get("company_type") == CompanyType.CORPORATE.value
+    if not read_as_corporate and not company_in(context.offer.company_name, focus.corporate_companies):
+        return ()
+    return ((-focus.corporate_penalty, f"gran empresa tradicional (−{focus.corporate_penalty})"),)
 
 
 def _stack_adjustment(context: JobDecisionContext) -> tuple[tuple[int, str], ...]:
@@ -1955,6 +1998,12 @@ def _relocation_adjustment(context: JobDecisionContext) -> tuple[tuple[int, str]
     """
 
     offer = context.offer
+    if get_template(context.candidate.preferences.sector).template.focus is not None:
+        # This sector also counts a remote role that is limited to other countries as a move.
+        if not needs_relocation(offer, context.deterministic, context.candidate):
+            return ()
+        penalty = context.candidate.tuning.relocation_penalty
+        return ((-penalty, f"requiere mudanza (−{penalty})"),)
     preferred = context.deterministic.signals.preferred_location.status
     if offer.remote_policy is RemotePolicy.REMOTE or preferred is SignalStatus.COMPATIBLE:
         return ()
@@ -2007,12 +2056,12 @@ PRIORITY_WEIGHTS = {
 }
 
 
-def _priority(signals: dict[str, Any] | None) -> int | None:
-    """Weighted mean of six Jev fit signals, scaled to 0..100; never probability."""
+def _priority(signals: dict[str, Any] | None, sector: str = "software") -> int | None:
+    """Weighted mean of six fit signals (the sector may set its own weights), scaled to 0..100; never probability."""
     if not isinstance(signals, dict):
         return None
     total = 0.0
-    for name, weight in PRIORITY_WEIGHTS.items():
+    for name, weight in (get_template(sector).template.priority_weights or PRIORITY_WEIGHTS).items():
         signal = signals.get(name)
         value = signal.get("value") if isinstance(signal, dict) else None
         if not isinstance(value, (int, float)) or isinstance(value, bool):
@@ -2103,9 +2152,36 @@ def _as_utc(value: datetime | None) -> datetime | None:
     return value.astimezone(UTC)
 
 
+def _default_engine() -> JobDecisionEngine:
+    """The engine chosen in the settings (DECISION_ENGINE)."""
+
+    settings = get_settings()
+    if settings.decision_engine == "claude":
+        from ai_job_hunter.claude_engine import ClaudeJobDecisionEngine  # needs the optional Anthropic SDK
+
+        return ClaudeJobDecisionEngine(
+            model=settings.claude_decision_model, daily_attempt_limit=settings.claude_decision_daily_limit
+        )
+    return JevJobDecisionEngine()
+
+
+def _engine_name(engine_identity: str) -> str:
+    return _CLAUDE_ENGINE_NAME if engine_identity.startswith("claude/") else _ENGINE_NAME
+
+
+def _attempts_today(session: Session) -> Counter[UUID | None]:
+    rows = session.execute(
+        select(UsageEvent.job_id, func.count())
+        .where(UsageEvent.kind == usage.EVALUATION, UsageEvent.used_at > datetime.now(UTC) - timedelta(days=1))
+        .group_by(UsageEvent.job_id)
+    ).all()
+    session.rollback()
+    return Counter({job_id: count for job_id, count in rows})
+
+
 def _engine_identity(engine: JobDecisionEngine | None) -> str:
     if engine is None:
-        return JevJobDecisionEngine().cache_identity
+        return _default_engine().cache_identity
     return engine.cache_identity
 
 

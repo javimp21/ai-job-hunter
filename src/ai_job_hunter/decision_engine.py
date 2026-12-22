@@ -27,7 +27,7 @@ from ai_job_hunter.candidates.experience import EXPERIENCE_POLICY_VERSION, Exper
 from ai_job_hunter.deduplication.normalization import is_job_specific_url, normalize_job_url
 from ai_job_hunter.domain.normalized_job import NormalizedJob
 from ai_job_hunter.rubric import RUBRIC_VERSION, rubric_spec_for_sector, rubric_version_for_sector
-from ai_job_hunter.sectors.engine import DATA_ENGINEERING_SECTOR
+from ai_job_hunter.sectors.engine import DATA_ENGINEERING_SECTOR, get_template
 
 DEFAULT_CACHE_PATH = Path("data/local/job-decision-cache.local.json")
 CACHE_FORMAT = "ai-job-hunter.job-decision-cache"
@@ -166,6 +166,31 @@ class JevAnswers(BaseModel):
         return self
 
 
+class CompanyType(StrEnum):
+    PRODUCT = "product"
+    CONSULTANCY = "consultancy"
+    STAFFING = "staffing"
+    CORPORATE = "corporate"
+    UNKNOWN = "unknown"
+
+
+class PlaceEligibility(StrEnum):
+    YES = "yes"
+    NO = "no"
+    UNCLEAR = "unclear"
+
+
+class JobAssessment(BaseModel):
+    """What the engine read in the posting besides the seven answers. It is a reading, not a verified fact."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    company_type: CompanyType = CompanyType.UNKNOWN
+    place_eligibility: PlaceEligibility = PlaceEligibility.UNCLEAR
+    fit_reason: str = Field(default="", max_length=300)
+    red_flags: tuple[str, ...] = Field(default=(), max_length=3)
+
+
 class DecisionEvidence(BaseModel):
     """Signals and provider metadata only; this type has no final decision field."""
 
@@ -174,6 +199,7 @@ class DecisionEvidence(BaseModel):
     answers: JevAnswers
     model_version: str
     engine_configuration: str
+    assessment: JobAssessment | None = None
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
 
@@ -253,6 +279,7 @@ class JobDecisionResult(BaseModel):
     final_decision: FinalDecision
     reasons: tuple[str, ...]
     jev_answers: JevAnswers | None
+    assessment: JobAssessment | None = None
     deterministic_result: DeterministicDecisionSummary
     model_version: str | None
     engine_configuration: str | None
@@ -412,7 +439,8 @@ def apply_decision_policy_v2(
             policy_version=POLICY_VERSION_V2,
         )
 
-    role_focus = "data engineering" if context.candidate.preferences.sector == DATA_ENGINEERING_SECTOR else "backend"
+    template = get_template(context.candidate.preferences.sector).template
+    role_focus = "data engineering" if template.id == DATA_ENGINEERING_SECTOR else "product/AI" if template.focus else "backend"
     answers = evidence.answers
     values = {
         name: _value_or_none(getattr(answers, name))
@@ -454,6 +482,27 @@ def apply_decision_policy_v2(
             policy_version=POLICY_VERSION_V2,
         )
 
+    assessment = evidence.assessment
+    if assessment is not None and assessment.company_type in {CompanyType.CONSULTANCY, CompanyType.STAFFING}:
+        return _decision_result(
+            context,
+            evidence,
+            FinalDecision.SKIP,
+            (f"The posting reads as work for other companies' projects ({assessment.company_type.value}).",),
+            rubric_version,
+            policy_version=POLICY_VERSION_V2,
+        )
+    place_excluded = assessment is not None and assessment.place_eligibility is PlaceEligibility.NO
+    if place_excluded and context.deterministic.signals.geography.status.value == "UNKNOWN":
+        return _decision_result(
+            context,
+            evidence,
+            FinalDecision.SKIP,
+            ("The stated location could not be confirmed, and the posting limits the job to places the candidate cannot work from.",),
+            rubric_version,
+            policy_version=POLICY_VERSION_V2,
+        )
+
     if missing:
         reasons = tuple(
             _structured_reason_for_signal(name, f"Jev did not return {name.replace('_', ' ')}.")
@@ -475,7 +524,7 @@ def apply_decision_policy_v2(
             evidence,
             (StructuredReviewReason(
                 code=ReviewReasonCode.ROLE_FAMILY_UNCERTAIN,
-                message=f"{role_focus.capitalize()} relevance has insufficient confidence to determine the role family.",
+                message=f"{role_focus[:1].upper()}{role_focus[1:]} relevance has insufficient confidence to determine the role family.",
             ),),
             rubric_version,
         )
@@ -504,7 +553,7 @@ def apply_decision_policy_v2(
             context,
             evidence,
             FinalDecision.SKIP,
-            (f"{role_focus.capitalize()} relevance and overall role relevance are both very low for this {role_focus} search.",),
+            (f"{role_focus[:1].upper()}{role_focus[1:]} relevance and overall role relevance are both very low for this {role_focus} search.",),
             rubric_version,
             policy_version=POLICY_VERSION_V2,
         )
@@ -512,7 +561,7 @@ def apply_decision_policy_v2(
     description_length = len((context.offer.description or "").strip())
     insufficient_description = description_length < 1_000
     geography = context.deterministic.signals.geography
-    if geography.status.value != "COMPATIBLE" or _has_material_location_uncertainty(context):
+    if geography.status.value != "COMPATIBLE" or place_excluded or _has_material_location_uncertainty(context):
         return _v2_review(
             context,
             evidence,
@@ -737,6 +786,7 @@ def _decision_result(
         final_decision=decision,
         reasons=reasons,
         jev_answers=evidence.answers,
+        assessment=evidence.assessment,
         deterministic_result=_deterministic_summary(context),
         model_version=evidence.model_version,
         engine_configuration=evidence.engine_configuration,
@@ -802,6 +852,7 @@ def evaluate_job_decision(
                 answers=cached_result.jev_answers,
                 model_version=cached_result.model_version or "unknown-cached-model",
                 engine_configuration=cached_result.engine_configuration or engine.cache_identity,
+                assessment=cached_result.assessment,
                 input_tokens=cached_result.input_tokens,
                 output_tokens=cached_result.output_tokens,
             )

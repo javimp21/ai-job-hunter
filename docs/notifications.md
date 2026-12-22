@@ -2,6 +2,10 @@
 
 Telegram delivery is optional. Copy the blank settings from `.env.example` into the ignored `.env` file and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` there. Never commit `.env` or paste the token into a command line, issue, or log. The review threshold is configured with `NOTIFY_REVIEW_MIN_PRIORITY` and defaults to `70`; every `APPLY` is eligible, and a `REVIEW` is eligible only at or above that threshold. `SKIP` and `PENDING` are never eligible.
 
+The `tuning` section of the candidate profile can tighten this per person: `notify_review_min_priority` and `notify_apply_min_priority` (own bars), `max_alerts_per_day` (in any 24 hours, best first; the rest stay pending until they fit or get too old) and `company_cooldown_days` (no second REVIEW alert from a company in that time; an APPLY is not held back). They are neutral by default and never force a re-evaluation.
+
+With an evaluator that gives an assessment, the message adds one sentence on why the offer fits and its red flags, without links. In a sector with a `focus` the weekly report is short: the funnel and the best offers that were not alerted.
+
 Preview candidates without writing notification rows or contacting Telegram:
 
 ```powershell

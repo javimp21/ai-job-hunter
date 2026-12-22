@@ -28,6 +28,7 @@ from ai_job_hunter.domain.normalized_job import (
     EmploymentType,
     RemoteEligibility,
     RemotePolicy,
+    SalaryPeriod,
 )
 
 
@@ -790,7 +791,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
         facts.location and re.search(r"\bremote\b", facts.location, re.IGNORECASE)
     )
     if explicit_remote_location:
-        restricted_countries = _countries_in((facts.location,)) | _remote_region_countries(
+        restricted_countries = _countries_in((facts.location,)) | remote_region_countries(
             facts.location
         )
         if restricted_countries:
@@ -855,7 +856,7 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
     if facts.remote_eligibility is RemoteEligibility.COUNTRY_RESTRICTED or (
         facts.remote_policy is RemotePolicy.REMOTE and offer_countries
     ):
-        restricted_countries = offer_countries | _remote_region_countries(facts.location)
+        restricted_countries = offer_countries | remote_region_countries(facts.location)
         if not restricted_countries:
             return SignalAssessment(SignalStatus.UNKNOWN, "Remote country restriction is not recognized.")
         return _assess_country_restriction(
@@ -909,6 +910,10 @@ def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAs
     )
 
 
+# No full-time job pays less than this a year: portals publish "40-49k" as 480-588 a year, and similar slips.
+IMPLAUSIBLE_YEARLY_SALARY = 5000
+
+
 def _evaluate_salary(facts: JobFacts, preferences: CandidatePreferences) -> SalaryAssessment:
     minimum = preferences.minimum_salary
     target = preferences.target_salary
@@ -920,6 +925,12 @@ def _evaluate_salary(facts: JobFacts, preferences: CandidatePreferences) -> Sala
         return SalaryAssessment(
             SalaryEvaluation.UNKNOWN,
             "Salary is absent or its currency/period does not match the configured threshold; no conversion was applied.",
+        )
+
+    if facts.salary_period is SalaryPeriod.YEAR and (facts.salary_max or facts.salary_min) < IMPLAUSIBLE_YEARLY_SALARY:
+        return SalaryAssessment(
+            SalaryEvaluation.UNKNOWN,
+            "The published yearly salary is too low to be real, so it is treated as not published.",
         )
 
     floor = minimum if minimum is not None else target
@@ -1236,7 +1247,7 @@ _FOREIGN_CITIES = tuple(
 )
 
 
-def _remote_region_countries(location: str | None) -> set[str]:
+def remote_region_countries(location: str | None) -> set[str]:
     """Expand explicit remote-region labels to their included countries."""
 
     if not location:

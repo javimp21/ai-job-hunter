@@ -22,7 +22,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ai_job_hunter.deduplication.normalization import normalize_job_title
 
@@ -85,6 +85,39 @@ class RubricSpec(BaseModel):
     score_criteria: dict[str, list[str]]
 
 
+class FocusSpec(BaseModel):
+    """Extra screening for a sector that hunts a few specific roles (applied by ``candidates/role_focus.py``).
+
+    Titles of the target families only need to look like software work. Titles of the generic families also need
+    ``min_signals`` different kinds of evidence in the text. Any other family is accepted only from a trusted company.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_families: list[str]
+    generic_families: list[str] = Field(default_factory=list)
+    min_signals: int = Field(default=2, ge=1)
+    # Highest number of required years that is still worth a look, for each kind of title.
+    target_max_years: int = Field(default=4, ge=0)
+    generic_max_years: int = Field(default=3, ge=0)
+    # Shorter texts are portal snippets: they cannot show what the job is. A target title that needs no move is still
+    # worth a look with at least ``min_snippet_chars``, because the person can open the posting.
+    min_description_chars: int = Field(default=600, ge=0)
+    min_snippet_chars: int = Field(default=300, ge=0)
+    signals: dict[str, str]  # kind of evidence -> regular expression; each kind counts once
+    # Families whose titles also exist outside software ("Product Engineer" in a factory) need this in the text.
+    evidence_families: list[str] = Field(default_factory=list)
+    software_evidence: str
+    modern_stack: str
+    negative_stack: str
+    services_work: str
+    # Companies are matched by the leading words of their name ("Acme" also matches "Acme Engineering").
+    services_companies: list[str] = Field(default_factory=list)  # consultancies and staffing: never
+    corporate_companies: list[str] = Field(default_factory=list)  # only for the target families
+    corporate_penalty: int = Field(default=0, ge=0, le=100)  # priority points those lose
+    trusted_companies: list[str] = Field(default_factory=list)  # product companies whose titles need no extra evidence
+
+
 class SectorTemplate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -100,10 +133,20 @@ class SectorTemplate(BaseModel):
     role_examples: list[str] = Field(default_factory=list)
     portal_queries: list[str] = Field(default_factory=list)
     remotive_categories: list[str] = Field(default_factory=list)
+    # Weight of each rubric answer in the review priority (sum 1.0); unset means the software weights.
+    priority_weights: dict[str, float] | None = None
+    focus: FocusSpec | None = None
     sets: dict[str, list[str]] = Field(default_factory=dict)
     regexes: dict[str, str] = Field(default_factory=dict)
     compounds: list[Compound] = Field(default_factory=list)
     rules: list[Rule]
+
+    @field_validator("priority_weights")
+    @classmethod
+    def weights_sum_to_one(cls, weights: dict[str, float] | None) -> dict[str, float] | None:
+        if weights is not None and abs(sum(weights.values()) - 1) > 1e-6:
+            raise ValueError("priority_weights must sum to 1.0")
+        return weights
 
 
 class SectorTemplateError(ValueError):

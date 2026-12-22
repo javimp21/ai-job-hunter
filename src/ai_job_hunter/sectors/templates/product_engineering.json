@@ -1,0 +1,122 @@
+{
+  "id": "product_engineering",
+  "label": "Producto e IA aplicada",
+  "core_signal_label": "producto/IA",
+  "role_examples": ["Product Engineer", "Forward Deployed Engineer", "Applied AI Engineer", "Founding Engineer"],
+  "portal_queries": ["product engineer", "forward deployed engineer", "applied ai engineer", "ai engineer", "founding engineer"],
+  "remotive_categories": ["software-dev"],
+  "priority_weights": {
+    "role_relevance": 0.25,
+    "backend_relevance": 0.20,
+    "career_value": 0.20,
+    "experience_accessibility": 0.20,
+    "requirements_flexibility": 0.10,
+    "stack_transferability": 0.05
+  },
+  "regexes": {
+    "other_profession": "\\b(?:designer|recruit\\w*|talent (?:partner|acquisition)|trainer|teacher|technician|t[eé]cnic[oa]|mechanical|electrical|manufacturing|hardware|firmware|embedded|qa|sdet|testers?|test engineer|robotics|electronics|artist|android|ios|account (?:executive|manager)|sales (?:engineer|executive|manager|development|representative|specialist)|pre-?sales|solutions? (?:consultant|architect)|marketing (?:manager|specialist|engineer)|product (?:manager|owner|marketing|designer|analyst))\\b",
+    "senior": "\\b(?:senior|s[eé]nior|sr|snr|staff|principal|lead|leader|head|manager|director|vp|cto|chief|architect|arquitect[oa]|l[ií]der|jefe|jefa|iii|iv|expert|expert[oa]|distinguished|fellow)\\b",
+    "student": "\\b(?:interns?|internships?|students?|werkstudent\\w*|praktik\\w*|trainee\\w*|apprentic\\w*|pr[aá]cticas|becari\\w*|beca|thesis|ausbildung|phd|doctoral)\\b",
+    "not_full_time": "\\b(?:part[- ]time|teilzeit|media jornada|freelancer?|contractor|minijob)\\b",
+    "forward_deployed": "\\bforward[- ]deploy(?:ed|ment)?\\b(?=.*\\b(?:engineer\\w*|developer)\\b)|\\bfde\\b|\\bdeployed engineer\\b|\\bai deployment engineer\\b",
+    "founding": "\\bfounding\\b.*\\b(?:engineer\\w*|developer|ingenier\\w*)\\b",
+    "product": "\\bproduct[- ](?:software |full[- ]?stack |ai )?engineer(?:ing)?\\b|\\bproduct[- ]minded\\b|\\bproduct developer\\b|\\bfull[- ]?stack product\\b|\\bingenier\\w+ de producto\\b|\\b(?:engineer|developer)\\b[^|]*?[,(\\u2013-]\\s*product\\b(?!\\s*(?:security|infrastructure|platform))",
+    "named_specialty": "\\b(?:data|devops|devsecops|storage|platform|network|cloud|sql|systems?|security|database|infrastructure) (?:engineer\\w*|developer)\\b",
+    "applied_ai": "\\bapplied ai\\b|\\bai ?(?:/|&|and)? ?(?:ml )?engineer|\\bai[ /-]*(?:software|product|full[- ]?stack|backend|solutions?|agents?|automation|native)[\\w ]{0,20}(?:engineer|developer)|\\bagentic\\b.*\\b(?:engineer\\w*|developer)\\b|\\b(?:gen ?ai|llm|ai|agents?) (?:developer|builder)\\b|\\b(?:gen ?ai|llm|agents?) engineer|\\b(?:engineer|developer)[ ,(\\u2013-]+(?:gen ?ai|ai|llm|agents?)\\b|\\bingenier\\w+ (?:de )?(?:ia|inteligencia artificial)\\b|\\bdesarrollador\\w* (?:de )?ia\\b",
+    "other_specialty": "\\b(?:devops|devsecops|sre|site reliability|data (?:engineer|scientist|analyst|platform|warehouse)|machine learning|ml engineer|mlops|testing|test automation|support|soporte|security|network\\w*|infrastructure|infra|systems?|sistemas|quality|salesforce|sap|abap|erp|wordpress|php|cobol|mainframe|consultants?|consultor\\w*|consulting|analyst|analista|researcher|research|scientist|platform|cloud|kernel|compiler|robot\\w*|field|administrator|database|graphics|gameplay|unity|unreal)\\b",
+    "generic_software": "\\bsoftware (?:development )?(?:engineer\\w*|developer)\\b|\\bfull[- ]?stack\\b|\\bback[- ]?end\\b|\\b(?:web|python|typescript|javascript|node(?:\\.?js)?|react|java|kotlin|golang|go|rust) (?:engineer|developer)\\b|\\bdesarrollador\\w*\\b|\\bprogramador\\w*\\b|\\bingenier\\w+ (?:de )?software\\b",
+    "any_engineering": "\\b(?:engineer\\w*|developer\\w*|ingenier\\w*)\\b"
+  },
+  "rules": [
+    {"id": "other_profession", "when": {"regex": "other_profession"}, "fit": "NON_TARGET", "family": "another profession", "reason": "Title belongs to {family}, not to the target roles."},
+    {"id": "senior", "when": {"regex": "senior"}, "fit": "NON_TARGET", "family": "senior or management level", "reason": "Title asks for a {family}."},
+    {"id": "student", "when": {"regex": "student"}, "fit": "NON_TARGET", "family": "internship or student programme", "reason": "Title is an {family}."},
+    {"id": "not_full_time", "when": {"regex": "not_full_time"}, "fit": "NON_TARGET", "family": "part-time or freelance work", "reason": "Title is {family}."},
+    {"id": "forward_deployed", "when": {"regex": "forward_deployed"}, "fit": "TARGET", "family": "forward deployed engineering", "reason": "Title names a {family} role."},
+    {"id": "founding", "when": {"regex": "founding"}, "fit": "TARGET", "family": "founding engineering", "reason": "Title names a {family} role."},
+    {"id": "product", "when": {"regex": "product"}, "fit": "TARGET", "family": "product engineering", "reason": "Title names a {family} role."},
+    {"id": "named_specialty", "when": {"regex": "named_specialty"}, "fit": "NON_TARGET", "family": "another engineering specialty", "reason": "Title belongs to {family}."},
+    {"id": "applied_ai", "when": {"regex": "applied_ai"}, "fit": "TARGET", "family": "applied AI engineering", "reason": "Title names an {family} role."},
+    {"id": "other_specialty", "when": {"regex": "other_specialty"}, "fit": "NON_TARGET", "family": "another engineering specialty", "reason": "Title belongs to {family}."},
+    {"id": "generic_software", "when": {"regex": "generic_software"}, "fit": "POTENTIALLY_RELEVANT", "family": "software engineering", "reason": "Role family '{family}' is only relevant when the text shows {focus}.", "focus": "product ownership, applied AI or a small product team"},
+    {"id": "any_engineering", "when": {"regex": "any_engineering"}, "fit": "UNKNOWN", "family": "other engineering", "reason": "Title names an engineering role outside the target families."},
+    {"id": "rest", "when": {"true": true}, "fit": "NON_TARGET", "family": "non-engineering work", "reason": "Title is {family}."}
+  ],
+  "focus": {
+    "target_families": ["forward deployed engineering", "founding engineering", "product engineering", "applied AI engineering"],
+    "generic_families": ["software engineering"],
+    "evidence_families": ["product engineering", "software engineering"],
+    "min_signals": 2,
+    "corporate_penalty": 15,
+    "target_max_years": 4,
+    "generic_max_years": 3,
+    "min_description_chars": 600,
+    "min_snippet_chars": 300,
+    "signals": {
+      "llm": "\\b(?:llms?|rag|gen(?:erative)? ?ai|openai|anthropic|claude|gpt|langchain|langgraph|embeddings?|evals?|ia generativa|modelos de lenguaje)\\b",
+      "agents": "\\b(?:agentic|ai[- ](?:powered |driven )?agents?|voice agents?|multi-agent|agentes? (?:de )?ia|mcp|copilots?|claude code|ai[- ]native|ai[- ]first)\\b",
+      "ownership": "\\b(?:end[- ]to[- ]end|extremo a extremo|ownership|own (?:the|features?|entire|problems?|products?|it)|0 ?(?:\\u2192|->|to) ?1|zero[- ]to[- ]one|from scratch|desde cero)\\b",
+      "early_stage": "\\b(?:founders?|founding|early[- ]stage|pre-seed|seed (?:round|stage|funded)|series [abc]|start-?ups?|scale-?ups?|y ?combinator|yc|small team|equipo peque\\u00f1o)\\b",
+      "users": "\\b(?:(?:talk(?:ing)?|work(?:ing)?|speak(?:ing)?) (?:directly |closely )?(?:to|with) (?:our )?(?:customers|users|clients)|product[- ]minded|product (?:sense|thinking|mindset)|customer[- ]facing|customer[- ]obsess\\w+|ship(?:ping)? (?:fast|quickly|daily|products?|features?))\\b"
+    },
+    "software_evidence": "\\b(?:software|python|typescript|javascript|react|next\\.?js|node(?:\\.?js)?|java|kotlin|golang|rust|sql|apis?|back[- ]?end|front[- ]?end|full[- ]?stack|codebase|coding|llms?)\\b",
+    "modern_stack": "\\b(?:python|typescript|javascript|react|next\\.?js|node(?:\\.?js)?|java|kotlin|spring|golang|rust|fastapi|django|postgres\\w*|supabase|llms?|rag|langchain)\\b",
+    "negative_stack": "(?<![\\w.])(?:php|wordpress|laravel|symfony|drupal|magento|sap|abap|salesforce|apex|cobol|mainframe|\\.net|asp\\.net|c#|c\\+\\+|embedded c|swift|objective-c|dynamics 365|servicenow|outsystems|sharepoint|power ?platform|mulesoft|pega)(?!\\w)",
+    "services_work": "\\b(?:for (?:a|one of our) clients?|client projects?|cliente final|nuestros clientes|proyectos? para clientes?|consultor[ií]a|consulting (?:firm|company)|it services|outsourcing|staff augmentation|servicios profesionales|headhunt\\w*|recruitment agency|on behalf of (?:a|our) client|importante (?:empresa|cliente|multinacional)|unsere kunden|kundenprojekt\\w*)\\b",
+    "services_companies": [
+      "knowmad mood", "Capgemini", "Indra", "Minsait", "Accenture", "Avanade", "Babel", "Babelgroup", "Irium", "Netlight", "NTT Data", "Everis", "Inetum", "Atos", "Eviden", "Sopra Steria", "Alten", "Altran", "Ayesa", "GMV", "Globant", "Viewnext", "IBM", "DXC", "Cognizant", "TCS", "Tata Consultancy", "Infosys", "Wipro", "HCL", "EPAM", "Plexus", "Paradigma", "Scalian", "TalanTech", "Talan", "Sngular", "Solita", "Reaktor", "MaibornWolff", "Mayflower", "Netcompany", "Capco", "xDesign", "Arhs", "Timetoact", "Alexander Thamm", "Statworx", "Reply", "Wizeline", "Dept", "Vass", "Hiberus", "Deloitte", "KPMG", "PwC", "EY", "Ernst Young", "BCG", "McKinsey", "Bain", "CGI", "Devoteam", "Amaris", "Akkodis", "Expleo", "Modis", "SII", "Zemsania", "Kairos", "Axpe", "Ricoh", "Serem", "Krell", "Stratesys", "Seidor", "Logicalis", "Grupo Digital", "Digital Talent", "Aubay", "Apside", "Tech Mahindra", "Hexaware", "Luxoft", "Ciklum", "Nearsure", "BairesDev", "Andela", "Sigma Software", "N-iX", "Avenga", "Intellias", "SoftServe", "Endava", "Thoughtworks", "Theodo", "Bounteous", "Hedgehog Lab", "Nearform", "Publicis", "Valtech", "Merkle", "Unisys", "Kyndryl", "Exxeta", "Adesso", "MSG", "Nagarro", "Zuehlke", "Zühlke", "Elca", "BearingPoint", "Wavestone", "Infinite Lambda", "Datatonic", "MAI Group", "Assecor", "Prostaff", "T-Systems", "Bip", "Bluetab", "Between", "Encamina", "Tecdata", "AMS Solutions", "IT Partner", "Experience It Solutions", "Orbitant", "CorpGlobal", "PrithviTech",
+      "Experis", "ManpowerGroup", "Manpower", "Randstad", "Adecco", "Michael Page", "Hays", "LHH", "Robert Half", "TRS Staffing", "Shakers", "SThree", "Progressive Recruitment", "Computer Futures", "Harvey Nash", "Nigel Frank", "Darwin Recruitment", "Optima Search", "GHR", "Jobgether", "Talent.com", "Jobtome", "JobLeads", "Workwise", "Instaffo", "CampusJäger", "Get in IT", "True Talent Solutions", "Hrtechx", "Cfoinsights", "Privateequityinsights", "United Media", "Unitedmedia",
+      "Mercor", "Micro1", "Turing", "Crossover", "Toptal", "Braintrust", "Outlier", "Scale AI", "DataAnnotation", "Alignerr", "Lemon.io", "Proxify", "X-Team", "20four7VA", "Xperteez"
+    ],
+    "corporate_companies": [
+      "Santander", "Banco Santander", "Grupo Santander", "BBVA", "CaixaBank", "Bankinter", "Sabadell", "Banco Sabadell", "ING", "Rabobank", "ABN Amro", "SEB", "Julius Baer", "UBS", "State Street", "Deutsche Bank", "JPMorgan", "JP Morgan", "Citi", "Citigroup", "BNP Paribas", "Société Générale", "Societe Generale", "Mastercard", "Visa", "American Express", "Getnet", "CERN", "Telefónica", "Telefonica", "Vodafone", "Orange", "Mapfre", "Iberdrola", "Repsol", "Sacyr", "Thales", "Airbus", "Bosch", "Siemens", "Philips", "Huawei", "Cisco", "Oracle", "SAP", "Salesforce", "Amazon", "Microsoft", "Google", "Meta", "Apple", "Ericsson", "Nokia", "Intel", "Adobe", "Fujitsu", "Expedia", "Stripe", "Toast", "Twilio", "Okta", "Elastic", "Canonical", "Snowflake", "Samsara", "Verkada", "Delivery Hero", "HelloFresh", "Zalando", "About You", "Sixt", "Decathlon", "Parsons Corporation", "Roche", "Verisure", "Alarmas Verisure", "Veeva"
+    ],
+    "trusted_companies": [
+      "HappyRobot", "ElevenLabs", "Supabase", "Polar", "Northflank", "n8n", "Embat", "Factorial", "Invopop", "Kota", "Vitvio", "Prosper AI", "Lightdash", "E2B", "Mastra", "Pleo", "Dataiku", "Alan", "Lovable", "Langfuse", "PostHog", "Linear", "Vercel", "Mistral", "Hugging Face", "Cohere", "Photoroom", "Knowunity", "Resend", "Modal Labs", "Perplexity", "Notion", "Taktile", "Tavily", "AssemblyAI", "Haddock", "Attio", "Dust", "Synthesia", "Parloa", "Nory", "Preply", "Amplemarket", "Gigs"
+    ]
+  },
+  "rubric": {
+    "version": "job_decision_product_v1",
+    "question_types": {
+      "role_relevance": "noul",
+      "experience_accessibility": "noul",
+      "backend_relevance": "score",
+      "stack_transferability": "noul",
+      "requirements_flexibility": "noul",
+      "career_value": "score",
+      "observable_role_quality": "score"
+    },
+    "questions": {
+      "role_relevance": "Is this a hands-on engineering role that builds and ships a software product: Product Engineer, Forward Deployed Engineer, Applied AI or AI Engineer, Founding Engineer, or a software role with the same day-to-day work? Judge the responsibilities, not the title. Answer no for consultancy or staffing work delivered to rotating clients, maintenance of internal enterprise systems, pure infrastructure, data, testing or support work, and sales roles without engineering.",
+      "experience_accessibility": "Could an engineer with about this candidate's experience realistically get an interview? Count the candidate's own shipped projects as evidence of ability, but not as extra years of employment. A request for 2 to 4 years is a stretch, not a blocker, when the text puts skills, projects or drive above years. Five or more years, or responsibility for leading other engineers, is normally out of reach.",
+      "backend_relevance": "How strongly does the role combine product ownership with building, that is, deciding what to build with users or customers, owning features end to end, or putting AI models and agents into a real product? Use the responsibilities described, not slogans about ownership.",
+      "stack_transferability": "Can the candidate work productively in this stack within a few weeks? Treat Python, TypeScript, JavaScript, Java, Kotlin, Go and Rust as equally acceptable. Answer no only when the core work is in a different discipline, such as PHP or WordPress sites, SAP or ABAP, Salesforce Apex, COBOL, enterprise .NET, embedded C or C++, or native mobile apps.",
+      "requirements_flexibility": "Do the stated requirements leave room for a candidate who does not match every line? Separate strict requirements from wish lists, and give weight to explicit invitations to apply without a full match.",
+      "career_value": "How much would this role grow the candidate towards product and forward deployed engineering, based only on the offer? Consider direct contact with users or customers, ownership of outcomes, applied AI in production, a small senior team, and the full path from idea to deployment. Low information means low confidence.",
+      "observable_role_quality": "How concrete and credible is this posting about the product, the work, the team and the conditions? Use only information present in the offer, not prior knowledge of the company. Sparse or generic text should have low confidence."
+    },
+    "score_criteria": {
+      "backend_relevance": [
+        "No product ownership and no applied AI; tickets, maintenance or an unrelated discipline.",
+        "Product or AI is mentioned, but the work described is ordinary feature delivery with little say in it.",
+        "Some ownership of features or some applied AI work, but it is not central.",
+        "Owning features end to end, working with users or customers, or shipping AI features is central to the role.",
+        "The role is defined by owning a product or customer outcome end to end, or by building AI products or agents in production."
+      ],
+      "career_value": [
+        "No concrete evidence of growth or responsibility in the offer.",
+        "Narrow or mostly routine responsibilities.",
+        "Some relevant learning or ownership is described.",
+        "Strong evidence of ownership, contact with users, or applied AI in production.",
+        "Strong evidence across several of these: customer contact, ownership of outcomes, applied AI in production, and a small strong team."
+      ],
+      "observable_role_quality": [
+        "Almost no concrete information about the role or its work.",
+        "Mostly generic, with little evidence about responsibilities or expectations.",
+        "Some concrete details, but important scope or requirements remain unclear.",
+        "Clearly describes the product, the responsibilities and reasonable expectations.",
+        "Unusually clear and specific about the product, the scope, the team and the conditions."
+      ]
+    }
+  }
+}

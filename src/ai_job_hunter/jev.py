@@ -139,6 +139,8 @@ def build_jev_state(context: JobDecisionContext) -> dict[str, Any]:
             },
         },
     }
+    if profile.projects:
+        state["candidate"]["projects"] = profile.projects
     if _salary_preferences_are_relevant(context):
         state["candidate"]["salary_preferences"] = {
             "minimum": str(preferences.minimum_salary) if preferences.minimum_salary is not None else None,

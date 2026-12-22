@@ -18,6 +18,7 @@ from ai_job_hunter.models.usage import UsageEvent
 LETTER = "LETTER"
 INTERVIEW = "INTERVIEW"
 REVIEW = "REVIEW"
+EVALUATION = "EVALUATION"  # one attempt to evaluate an offer with Claude; its limit is CLAUDE_DECISION_DAILY_LIMIT
 
 # kind -> ((window, most uses in it, how the window is named in the message), ...)
 LIMITS: dict[str, tuple[tuple[timedelta, int, str], ...]] = {
