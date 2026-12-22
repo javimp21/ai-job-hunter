@@ -4,7 +4,7 @@ Telegram delivery is optional. Copy the blank settings from `.env.example` into 
 
 The `tuning` section of the candidate profile can tighten this per person: `notify_review_min_priority` and `notify_apply_min_priority` (own bars), `max_alerts_per_day` (in any 24 hours, best first; the rest stay pending until they fit or get too old) and `company_cooldown_days` (no second REVIEW alert from a company in that time; an APPLY is not held back). They are neutral by default and never force a re-evaluation.
 
-With an evaluator that gives an assessment, the message adds one sentence on why the offer fits and its red flags, without links. In a sector with a `focus` the weekly report is short: the funnel and the best offers that were not alerted.
+With an evaluator that gives an assessment, the message adds one sentence on why the offer fits and its red flags, without links. When the location is unknown but the evaluator read in the text that Spain or Europe is allowed, the message says so and asks to confirm it; the decision and the priority do not change. In a sector with a `focus` the weekly report is short: the funnel and the best offers that were not alerted.
 
 Preview candidates without writing notification rows or contacting Telegram:
 
