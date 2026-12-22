@@ -167,3 +167,26 @@ def test_unchanged_offer_with_salary_is_not_materially_changed(db_session) -> No
 
     assert again.status is IngestionStatus.ALREADY_KNOWN
     assert again.materially_changed is False
+
+
+def test_a_refresh_without_the_text_keeps_what_the_posting_said(db_session) -> None:
+    full = _offer("factorial", "77", "Acme", description="Build the product with customers.", employment_type="FULL_TIME")
+    first = ingest_job(db_session, full)
+
+    again = ingest_job(db_session, full.model_copy(update={"description": None, "employment_type": None}))
+
+    source = db_session.get(JobSource, first.job_source_id)
+    assert source.source_description == "Build the product with customers."
+    assert source.employment_type == "FULL_TIME"
+    assert again.materially_changed is False
+
+
+def test_a_refresh_with_new_text_replaces_the_old_one(db_session) -> None:
+    first = ingest_job(db_session, _offer("factorial", "78", "Acme", description="Old text.", employment_type="FULL_TIME"))
+
+    again = ingest_job(db_session, _offer("factorial", "78", "Acme", description="New text."))
+
+    source = db_session.get(JobSource, first.job_source_id)
+    assert source.source_description == "New text."
+    assert source.employment_type is None
+    assert again.materially_changed is True
