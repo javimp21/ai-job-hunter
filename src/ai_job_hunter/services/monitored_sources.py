@@ -285,8 +285,9 @@ def preview_source(
     the source row so the activation decision is explainable.
     """
 
-    from ai_job_hunter.candidates import JobFacts, PreFilterDecision, evaluate_job
+    from ai_job_hunter.candidates import JobFacts, PreFilterDecision
     from ai_job_hunter.candidates.prefilter import RoleFamilyFit, SignalStatus
+    from ai_job_hunter.candidates.role_focus import screen_offer
     from ai_job_hunter.connectors.factory import build_job_connectors
     from ai_job_hunter.job_sources import JobSourceSpec, JobSourcesConfig
 
@@ -309,7 +310,7 @@ def preview_source(
         stats: dict[str, object] = {"error": type(error).__name__}
     else:
         results = [
-            (job, evaluate_job(JobFacts.from_normalized_job(job, sector=candidate.preferences.sector), candidate))
+            (job, screen_offer(job, JobFacts.from_normalized_job(job, sector=candidate.preferences.sector), candidate))
             for job in jobs
         ]
         passing = [(job, result) for job, result in results if result.decision is not PreFilterDecision.REJECT]

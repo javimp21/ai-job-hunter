@@ -91,7 +91,10 @@ if [ "${COMPANY_HUNTER_ENABLED:-0}" = 1 ] && [ "$dow" -le 5 ] && [ "$((10#$hour)
 fi
 # The owner's free-text opinions become undoable changes of the alerts (needs 3 new notes, at most every 2 days;
 # a tick without enough notes costs nothing).
-"$exe" notify adapt || true
+# ADAPT_ENABLED=0 in a drop-in keeps a profile tuned by hand as it is.
+if [ "${ADAPT_ENABLED:-1}" = 1 ]; then
+    "$exe" notify adapt || true
+fi
 # New junior-level postings in the countries the owner wants to move to (needs tuning.junior_watch_countries).
 "$exe" notify junior-watch || true
 # The owner can turn the daily digest and the Sunday report off (DIGEST_ENABLED=0 / WEEKLY_ENABLED=0 in a drop-in).

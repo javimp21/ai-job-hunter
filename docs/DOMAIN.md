@@ -49,6 +49,20 @@ The prefilter classifies the title (English or Spanish, accents ignored) into a 
 - **NON_TARGET** — hard SKIP without Jev: sales (`ventas`), HR, legal, marketing, design, finance, product, operations, unscoped applications, and titles without an engineering noun (`engineer`, `developer`, `ingeniero`, `desarrollador`, `programador`…) that are governance/risk/compliance, analyst, or scientist/researcher roles. A technical domain word such as `Security` or `Data` does not rescue them. ML research engineering (`ML Research Engineer`) is also non-target.
 - **UNKNOWN** — other titles; the preferred-role signal still applies.
 
+### Sectors with a focus
+
+A sector template may have a `focus` section (today only `product_engineering`, "Producto e IA aplicada"), applied by `candidates/role_focus.py` after the usual checks. It exists for a search aimed at a few roles, where a matching title and stack are not enough:
+
+- target titles (forward deployed, founding, product, applied AI) pass with a real description; generic software titles also need at least two kinds of evidence in the text (LLMs, agents, ownership, early stage, contact with users);
+- the stack never ranks modern languages against each other; it only rejects a different discipline (PHP/WordPress, SAP, Salesforce, COBOL, .NET, embedded C/C++, native mobile);
+- consultancies, outsourcing and staffing are rejected always, by name or by what the text says; large traditional companies pass only with a target title and lose `corporate_penalty` points;
+- a role that needs a move (a remote role limited to other countries included) must have a target title and product or AI work, and loses the relocation points. There is no list of allowed companies;
+- a portal snippet is accepted only for a target title that needs no move, and the alert says it is a snippet.
+
+Changing the `focus` section changes the configuration fingerprint, so stored offers are screened again.
+
+A yearly salary under 5,000 is treated as not published: some portals store "40-49k" as 480-588 a year.
+
 Adding a family never relaxes APPLY: experience, geography, seniority and the Jev policy gates still apply.
 
 ## Priority
@@ -58,6 +72,8 @@ Adding a family never relaxes APPLY: experience, geography, seniority and the Je
 - relocation outside the preferred locations −15;
 - a published salary at or above the target +5 (≥ 2× target +10);
 - stack: the posting names Java, Spring or Kotlin +5; Python/Go/Scala backend 0; JavaScript/TypeScript/Node/React without any of those −15, and −10 more when its explicitly required technologies include none of the candidate's or adjacent ones.
+
+A sector template can replace the weights with its own `priority_weights` (they must add up to 1).
 
 APPLY needs the Jev policy gates and an experience check that does not block it: a stated requirement that is met, or a posting that states no experience years at all (no mandatory, preferred or ambiguous requirement; Jev's experience accessibility must still be ≥ 0.60). A stated requirement that is unmet, a stretch or ambiguous keeps the job in REVIEW, and a cached recommendation without replayable Jev evidence keeps the stricter "met requirement only" rule (policy change 2026-10-04; prefilter version v5).
 

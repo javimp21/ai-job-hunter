@@ -1,5 +1,7 @@
 """Application configuration loaded from environment variables or ``.env``."""
 
+from typing import Literal
+
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,6 +20,11 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
+    # Who answers the seven questions about an offer: "jev" or "claude" (needs ANTHROPIC_API_KEY).
+    decision_engine: Literal["jev", "claude"] = "jev"
+    claude_decision_model: str = "claude-haiku-5-5"
+    # Most offers sent to Claude per person in any 24 hours, failed attempts included.
+    claude_decision_daily_limit: int = Field(default=40, ge=0)
     notify_review_min_priority: int = Field(default=70, ge=0, le=100)
     # Who answers for the personal data of the closed beta (name and e-mail), shown in the sign-up notice.
     privacy_contact: str | None = None

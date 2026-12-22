@@ -17,7 +17,7 @@ from uuid import UUID
 
 import httpx
 from pydantic import SecretStr
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -26,7 +26,7 @@ from ai_job_hunter.candidates.exclusions import exclusion_reason
 from ai_job_hunter.candidates.experience import ExperienceOutcome
 from ai_job_hunter.candidates.prefilter import _location_matches
 from ai_job_hunter.candidates.profile import RemotePreference, SalaryGuideEntry
-from ai_job_hunter.decision_engine import FinalDecision
+from ai_job_hunter.decision_engine import FinalDecision, PlaceEligibility
 from ai_job_hunter.deduplication.normalization import (
     STABLE_JOB_QUERY_KEYS,
     normalize_company_name,
@@ -63,6 +63,7 @@ _REASON_LABELS = {
     "OTHER": "revisar la información disponible",
 }
 _WHITESPACE = re.compile(r"\s+")
+_LINK_LIKE = re.compile(r"\S*(?:://|www\.|@)\S*|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/\S*", re.IGNORECASE)
 
 
 class NotificationProvider(Protocol):
@@ -344,7 +345,11 @@ def send_notifications(
         session, candidate, review_threshold, max_age_days=max_age_days, direct_postings=direct_postings,
         liveness=liveness, job_ids=only_job_ids,
     )
-    sendable = _preview_current(session, current, limit=limit)
+    if limit is not None and limit < 1:
+        raise ValueError("notification limit must be positive")
+    # Everything that qualifies is recorded; what does not fit now stays pending and goes out in a later run
+    # (or is suppressed once it is too old), best first.
+    sendable = _preview_current(session, current, limit=None)
     selected_keys = {(item.job_id, item.evaluation_fingerprint) for item in sendable}
     result = _materialize(session, current, selected_keys=selected_keys)
     session.commit()
@@ -364,9 +369,26 @@ def send_notifications(
         ).all()
         if (row.job_id, row.evaluation_fingerprint) in selected_keys
     }
-    if dispatch:  # False during the person's quiet hours: the alerts stay pending and go out when they end
+    allowed = _alerts_left_today(session, candidate)
+    if allowed is not None:
+        limit = allowed if limit is None else min(limit, allowed)
+    if dispatch and limit != 0:  # dispatch is False during the person's quiet hours: the alerts stay pending and go out when they end
         _dispatch_pending(session, provider, result, limit=limit, only_ids=pending_ids, owner_features=owner_features)
     return result
+
+
+def _alerts_left_today(session: Session, candidate: CandidateConfig) -> int | None:
+    most = candidate.tuning.max_alerts_per_day
+    if most is None:
+        return None
+    sent = session.scalar(
+        select(func.count()).select_from(OpportunityNotification).where(
+            OpportunityNotification.channel == TELEGRAM_CHANNEL,
+            OpportunityNotification.status == OpportunityNotificationStatus.SENT.value,
+            OpportunityNotification.sent_at >= datetime.now(UTC) - timedelta(days=1),
+        )
+    ) or 0
+    return max(0, most - sent)
 
 
 def pending_notification_job_ids(session: Session) -> set[UUID]:
@@ -583,6 +605,9 @@ def _current_opportunities(
     in_digest = _jobs_listed_in_digest(session, {item.job_id for item in current_rows})
     batch_identities: set[tuple[str, frozenset[str], frozenset[str]]] = set()
     batch_per_company: dict[str, int] = {}
+    cooldown = candidate.tuning.company_cooldown_days
+    waiting_companies = _companies_alerted_since(session, cooldown) if cooldown else {}
+    per_company = 1 if cooldown else MAX_ALERTS_PER_COMPANY_PER_RUN
     # Postings we also have from a free source (e.g. the employer's board): the
     # paywalled-portal copy never alerts, the free one does.
     free_identities = {_job_identity(item) for item in current_rows if not paywalled_portal(item.url)}
@@ -594,7 +619,10 @@ def _current_opportunities(
             continue
         fingerprint = _notification_fingerprint(evaluation)
         decision = item.decision.value
-        eligible = decision == FinalDecision.APPLY.value or (
+        apply_bar = candidate.tuning.notify_apply_min_priority
+        eligible = (
+            decision == FinalDecision.APPLY.value and (apply_bar is None or (item.priority or 0) >= apply_bar)
+        ) or (
             decision == FinalDecision.REVIEW.value
             and item.priority is not None
             and item.priority >= threshold
@@ -606,7 +634,7 @@ def _current_opportunities(
                 or _foreign_language_suppression(item)
                 or _already_in_digest_suppression(item, fingerprint, in_digest)
                 or _paywalled_copy_suppression(item, free_identities)
-                or _snippet_only_suppression(item)
+                or _snippet_only_suppression(item, candidate)
                 or _onsite_suppression(item, decision, candidate)
                 or _uncertain_location_suppression(item, decision, candidate)
                 or _human_state_suppression(item)
@@ -629,9 +657,11 @@ def _current_opportunities(
             # APPLY (🔥) jobs are never held back by the per-company cap.
             elif (
                 decision != FinalDecision.APPLY.value
-                and batch_per_company.get(company, 0) >= MAX_ALERTS_PER_COMPANY_PER_RUN
+                and batch_per_company.get(company, 0) >= per_company
             ):
                 reason = "company_cap"
+            elif decision != FinalDecision.APPLY.value and waiting_companies.get(company, set()) - {item.job_id}:
+                reason = "company_cooldown"
             else:
                 batch_identities.add(identity)
                 batch_per_company[company] = batch_per_company.get(company, 0) + 1
@@ -765,11 +795,18 @@ def _onsite_suppression(
 SNIPPET_PORTAL_HOSTS = ("adzuna.es", "adzuna.com", "adzuna.nl", "adzuna.ch")
 
 
-def _snippet_only_suppression(item: Opportunity) -> str | None:
-    host = (urlsplit(item.url).hostname or "").lower() if item.url else ""
-    if any(host == suffix or host.endswith("." + suffix) for suffix in SNIPPET_PORTAL_HOSTS):
-        return "incomplete_description"
-    return None
+def _is_snippet_portal(url: str | None) -> bool:
+    host = (urlsplit(url).hostname or "").lower() if url else ""
+    return any(host == suffix or host.endswith("." + suffix) for suffix in SNIPPET_PORTAL_HOSTS)
+
+
+def _snippet_only_suppression(item: Opportunity, candidate: CandidateConfig | None = None) -> str | None:
+    if not _is_snippet_portal(item.url):
+        return None
+    if candidate is not None and get_template(candidate.preferences.sector).template.focus is not None:
+        # This sector only lets a snippet through when its title is one of the roles looked for; the alert says so.
+        return None
+    return "incomplete_description"
 
 
 def _uncertain_location_suppression(
@@ -777,15 +814,29 @@ def _uncertain_location_suppression(
 ) -> str | None:
     """A REVIEW with unknown geography or an unconfirmed city outside your locations goes to the daily digest."""
 
-    if decision == FinalDecision.APPLY.value:
-        return None
-    signals = item.deterministic_result.get("signals") if isinstance(item.deterministic_result, dict) else None
-    geography = signals.get("geography") if isinstance(signals, dict) else None
-    if isinstance(geography, dict) and geography.get("status") == "UNKNOWN":
+    place = _assessment(item).get("place_eligibility")
+    if place == PlaceEligibility.NO.value:
+        return "uncertain_location"
+    if decision == FinalDecision.APPLY.value or place == PlaceEligibility.YES.value:
+        return None  # the message says when the place is only the evaluator's reading
+    if _geography_unknown(item):
         return "uncertain_location"
     if _location_warning(item, candidate) is None:
         return None
     return "uncertain_location"
+
+
+def _geography_unknown(item: Opportunity) -> bool:
+    signals = item.deterministic_result.get("signals") if isinstance(item.deterministic_result, dict) else None
+    geography = signals.get("geography") if isinstance(signals, dict) else None
+    return isinstance(geography, dict) and geography.get("status") == "UNKNOWN"
+
+
+def _assessment(item: Opportunity) -> dict[str, Any]:
+    """What the evaluator read in the posting (``JobAssessment``); empty when the engine does not give one."""
+
+    raw = item.jev_reasons.get("assessment") if isinstance(item.jev_reasons, dict) else None
+    return raw if isinstance(raw, dict) else {}
 
 
 def _human_state_suppression(item: Opportunity) -> str | None:
@@ -849,6 +900,25 @@ def _job_identity(item: Opportunity) -> tuple[str, frozenset[str], frozenset[str
 
     title = normalize_job_title(item.title)
     return (normalize_company_name(item.company) or item.company.casefold(), title.tokens, title.seniority)
+
+
+def _companies_alerted_since(session: Session, days: int) -> dict[str, set[UUID]]:
+    """Company (as in ``_job_identity``) -> jobs of it alerted in the last ``days`` days."""
+
+    rows = session.execute(
+        select(OpportunityNotification.job_id, Company.name)
+        .join(Job, Job.id == OpportunityNotification.job_id)
+        .join(Company, Company.id == Job.company_id)
+        .where(
+            OpportunityNotification.channel == TELEGRAM_CHANNEL,
+            OpportunityNotification.status == OpportunityNotificationStatus.SENT.value,
+            OpportunityNotification.sent_at >= datetime.now(UTC) - timedelta(days=days),
+        )
+    ).all()
+    companies: dict[str, set[UUID]] = {}
+    for job_id, name in rows:
+        companies.setdefault(normalize_company_name(name) or name.casefold(), set()).add(job_id)
+    return companies
 
 
 def _sent_job_identities(session: Session) -> dict[tuple[str, frozenset[str], frozenset[str]], set[UUID]]:
@@ -1130,7 +1200,8 @@ def format_notification_message(
     """Build a Telegram HTML message from public job fields and fixed labels.
 
     Every dynamic value is length-bounded and HTML-escaped; raw Jev text and
-    candidate facts (years, personal gaps) are never included. ``direct_url`` is
+    candidate facts (years, personal gaps) are never included. The only free text is the evaluator's sentence on why
+    the offer fits and its red flags, without links (a posting could try to plant one). ``direct_url`` is
     the employer's own posting for a job found on a portal that charges candidates.
     """
 
@@ -1144,6 +1215,11 @@ def format_notification_message(
         f"<b>{_html(item.title, 200)}</b>",
         f"🏢 {_html(item.company, 160)}",
         "",
+    ]
+    assessment = _assessment(item)
+    if fit := _model_text(assessment.get("fit_reason"), 240):
+        lines += [f"💡 {fit}", ""]
+    lines += [
         f"📍 {_html(item.location, 120) if item.location else 'Ubicación no indicada'}"
         f" · {_work_mode_label(item)}",
         f"💰 {_format_salary(item) or _text_salary_label(item) or 'Salario no publicado'}",
@@ -1154,9 +1230,17 @@ def format_notification_message(
     technologies = list(dict.fromkeys((*item.required_technologies, *item.technologies)))
     if technologies:
         lines.append("🧰 " + ", ".join(_html(technology, 45) for technology in technologies[:6]))
+    raw_flags = assessment.get("red_flags")
+    flags = [text for flag in (raw_flags if isinstance(raw_flags, list) else [])[:3] if (text := _model_text(flag, 100))]
+    if flags:
+        lines.append("🚩 " + "; ".join(flags))
     warning = _location_warning(item, candidate)
+    if warning is None and _geography_unknown(item):
+        warning = "⚠️ El anuncio no confirma si puedes trabajar desde España: compruébalo antes de aplicar."
     if warning:
         lines.extend(["", warning])
+    if _is_snippet_portal(item.url):
+        lines.extend(["", "📄 El portal solo da un resumen: lee el anuncio completo antes de decidir."])
     if item.portal_worldwide:
         lines.extend([
             "",
@@ -1275,6 +1359,14 @@ _REMOTE_TEXT = re.compile(r"\b(?:remote|remoto|remota|anywhere|worldwide|teletra
 
 def _html(value: str | None, limit: int) -> str:
     return html.escape(_clean_label(value, limit), quote=False)
+
+
+def _model_text(value: Any, limit: int) -> str:
+    """Free text written by the evaluator, safe for a message: one bounded line without links or addresses."""
+
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    return _html(_LINK_LIKE.sub("", value), limit)
 
 
 def _format_salary(item: Opportunity) -> str | None:

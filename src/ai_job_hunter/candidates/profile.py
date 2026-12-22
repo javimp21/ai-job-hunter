@@ -53,6 +53,8 @@ class CandidateProfile(BaseModel):
     primary_skills: list[str] = Field(default_factory=list)
     secondary_skills: list[str] = Field(default_factory=list)
     technologies: list[str] = Field(default_factory=list)
+    # Things built outside a job, one line each; the evaluator reads them as evidence next to the years of experience.
+    projects: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
     education: str | None = Field(default=None, min_length=1, max_length=500)
     current_country: str | None = Field(default=None, min_length=1, max_length=100)
@@ -70,6 +72,7 @@ class CandidateProfile(BaseModel):
         "primary_skills",
         "secondary_skills",
         "technologies",
+        "projects",
         "languages",
         "work_authorization",
         "eligible_countries",
@@ -220,6 +223,12 @@ class CandidateTuning(BaseModel):
     salary_guide: dict[str, SalaryGuideEntry] = Field(default_factory=dict)
     # The person's own alert bar (priority 0-100); unset: the sector's, then the global setting.
     notify_review_min_priority: int | None = Field(default=None, ge=0, le=100)
+    # The same bar for APPLY; unset: an APPLY always alerts.
+    notify_apply_min_priority: int | None = Field(default=None, ge=0, le=100)
+    # Most alerts sent in any 24 hours (the best ones first, the rest wait their turn); unset: no limit.
+    max_alerts_per_day: int | None = Field(default=None, ge=0, le=100)
+    # Days without another REVIEW alert from a company after one was sent; 0: no wait.
+    company_cooldown_days: int = Field(default=0, ge=0, le=90)
     # Countries where every new junior-level technical posting is announced on its own, whatever its priority
     # (services/junior_watch.py); empty = off.
     junior_watch_countries: list[str] = Field(default_factory=list)

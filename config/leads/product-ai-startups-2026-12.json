@@ -1,0 +1,81 @@
+{
+  "leads": [
+    {
+      "company_name": "Invopop",
+      "website_url": "https://www.invopop.com",
+      "careers_url": "https://jobs.ashbyhq.com/invopop",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/invopop",
+      "location_hint": "Madrid",
+      "hiring_hint": "Graduate Product Engineer (Madrid, hybrid) listed on 2026-12-22, published 2026-02-10.",
+      "notes": "Invoicing API company. The posting is ten months old: confirm it is still open."
+    },
+    {
+      "company_name": "Prosper AI",
+      "website_url": "https://www.getprosper.ai",
+      "careers_url": "https://jobs.ashbyhq.com/prosper-ai",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/prosper-ai",
+      "location_hint": "Barcelona",
+      "hiring_hint": "Product Engineer, AI Engineer and Mid Forward Deployed Engineer (Barcelona, hybrid) listed on 2026-12-22.",
+      "notes": "Moving to Barcelona would be needed."
+    },
+    {
+      "company_name": "Kota",
+      "website_url": "https://www.kota.io",
+      "careers_url": "https://jobs.ashbyhq.com/kota",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/kota",
+      "location_hint": "Dublin / Europe remote",
+      "hiring_hint": "Mid Product Engineer (Europe, remote) and Forward Deployed Engineer (Dublin, remote) listed on 2026-12-22.",
+      "notes": "Check whether the Dublin role can be done from Spain."
+    },
+    {
+      "company_name": "Vitvio",
+      "website_url": "https://www.vitvio.com",
+      "careers_url": "https://jobs.ashbyhq.com/vitvio",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/vitvio",
+      "location_hint": "Remote",
+      "hiring_hint": "Product Engineer (remote) listed on 2026-12-22.",
+      "notes": "The countries it hires in are not stated on the board."
+    },
+    {
+      "company_name": "E2B",
+      "website_url": "https://e2b.dev",
+      "careers_url": "https://jobs.ashbyhq.com/e2b",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/e2b",
+      "location_hint": "Remote EU / Prague / San Francisco",
+      "hiring_hint": "Product Engineer - Backend Developer (remote, EU) listed on 2026-12-22.",
+      "notes": "Sandboxes for AI agents. Many roles are on-site in San Francisco."
+    },
+    {
+      "company_name": "Polar",
+      "website_url": "https://polar.sh",
+      "careers_url": "https://jobs.ashbyhq.com/polar",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/polar",
+      "location_hint": "US / Europe remote",
+      "hiring_hint": "Product Engineering (US / Europe, remote) listed on 2026-12-22.",
+      "notes": "Payments for developers. Small team."
+    },
+    {
+      "company_name": "Lightdash",
+      "website_url": "https://www.lightdash.com",
+      "careers_url": "https://jobs.ashbyhq.com/lightdash",
+      "source_type": "web_research",
+      "source_label": "product_ai_startups_2026_12",
+      "source_url": "https://jobs.ashbyhq.com/lightdash",
+      "location_hint": "London / remote",
+      "hiring_hint": "Full Stack Engineer (Product Engineering) (London, hybrid) listed on 2026-12-22.",
+      "notes": "The UK needs a visa sponsor for EU citizens."
+    }
+  ]
+}
