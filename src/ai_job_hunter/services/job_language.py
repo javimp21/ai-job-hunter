@@ -1,11 +1,13 @@
 """Spoken-language requirements of a posting, relative to the languages the candidate speaks.
 
-Two soft signals, never a rejection (they only lower the review priority):
+Two soft signals, never a rejection here (they lower the review priority; a sector with a focus does reject on them):
 
 * the posting asks for another language as a requirement ("fluent German", "Dutch required"), unless
   the wording marks it as optional ("German is a plus") or the candidate speaks that language;
 * the posting itself is written in another language (German, Dutch, French, a Nordic language), which
   almost always means the team works in it.
+
+``names_enough_language`` answers the opposite question: whether the posting says that English or Spanish is enough.
 """
 
 from __future__ import annotations
@@ -30,6 +32,32 @@ _OPTIONAL = re.compile(
     r"\b(?:plus|nice to have|advantage|asset|bonus|preferred|desirable|beneficial|appreciated|a plus|ideally|welcome|optional|von\s+vorteil|w[uü]nschenswert|een\s+pre|est\s+un\s+plus|meriterande)\b",
     re.IGNORECASE,
 )
+
+# "No German required", "German is not needed", "English or German": the language is named, but the job does not need it.
+_ENOUGH = r"(?:English|Spanish|ingl[eé]s|español|castellano)"
+_NOT_NEEDED = re.compile(
+    rf"\b(?:no|without)\s+(?:{_NAMES})\b"
+    rf"|\b(?:not|no|never|don['’]?t)\s+(?:need|have\s+to|required?|necessary)\b[^.;\n]{{0,25}}?\b(?:{_NAMES})\b"
+    rf"|\b(?:{_NAMES})\b[^.;\n]{{0,25}}?\b(?:not|isn['’]?t)\s+(?:\w+\s+)?(?:required|needed|necessary|mandatory|a must)\b"
+    rf"|\b{_ENOUGH}\s+(?:and/or|or)\s+(?:{_NAMES})\b|\b(?:{_NAMES})\s+(?:and/or|or)\s+{_ENOUGH}\b",
+    re.IGNORECASE,
+)
+# English or Spanish named as the language of the job, not just mentioned ("English CV", "customers in English").
+_ENOUGH_STATED = re.compile(
+    rf"\b(?:fluen\w+|proficien\w+|native|bilingual|professional|business|working|strong|solid|excellent|good|great|high|"
+    rf"advanced|confident|comfortable|full|command|written|spoken|speak\w*|verbal|level|C1|C2|B2|nivel|dominio|"
+    rf"(?:company|official|main|common|office|corporate)\s+language)\b[^.;\n]{{0,40}}?\b{_ENOUGH}\b"
+    rf"|\b{_ENOUGH}\b[^.;\n]{{0,40}}?\b(?:required|mandatory|must|essential|necessary|fluen\w+|proficien\w+|native|C1|C2|B2|"
+    rf"skills?|level|spoken|written|first|only|enough|speaking\s+(?:team|company|environment|workplace|office|start-?up)|"
+    rf"(?:working|company|official|main|common|office|corporate|business)\s+language|fluido|alto|avanzado|imprescindible)\b",
+    re.IGNORECASE,
+)
+# Other languages of the places people move to. Case matters: "polish" is also an English verb.
+_OTHER_NAMES = re.compile(
+    r"\b(?:Polish|Czech|Slovak|Hungarian|Romanian|Bulgarian|Greek|Croatian|Serbian|Slovenian|Estonian|Latvian|Lithuanian|"
+    r"Ukrainian|Russian|Turkish|Arabic|Hebrew|Catalan|Mandarin|Chinese|Japanese|Korean)\b"
+)
+_APPLICATION_PAPERS = re.compile(r"\b(?:cv|r[eé]sum[eé]|cover letter|application|documents)\b", re.IGNORECASE)
 
 # Unambiguous job-title tokens written in a non-English, non-Spanish language.
 _FOREIGN_TITLE_MARKERS = {
@@ -111,7 +139,7 @@ def required_foreign_language(description: str | None, *, spoken: frozenset[str]
             if language.casefold() in spoken:
                 continue
             window = description[max(0, match.start() - 60) : match.end() + 60]
-            if _OPTIONAL.search(window):
+            if _OPTIONAL.search(window) or _not_needed(language, _sentence_around(description, match)):
                 continue
             return language.casefold()
     for language, pattern in _NATIVE_REQUIRED:
@@ -123,6 +151,36 @@ def required_foreign_language(description: str | None, *, spoken: frozenset[str]
                 continue
             return language
     return None
+
+
+def _sentence_around(text: str, match: re.Match[str]) -> str:
+    start = max(text.rfind(mark, 0, match.start()) for mark in ".;\n") + 1
+    ends = [end for mark in ".;\n" if (end := text.find(mark, match.end())) != -1]
+    return text[start : min(ends, default=len(text))]
+
+
+def _not_needed(language: str, sentence: str) -> bool:
+    return any(language.casefold() in match.group().casefold() for match in _NOT_NEEDED.finditer(sentence))
+
+
+def names_enough_language(description: str | None, *, spoken: frozenset[str] = frozenset()) -> bool:
+    """Whether the posting says that English or Spanish is enough for the job.
+
+    It must name one of them as the language of the job, or say that the local one is not needed, and ask for no other.
+    A posting that is written in English but says nothing about languages does not count.
+    """
+
+    if not description or required_foreign_language(description, spoken=spoken) is not None:
+        return False
+    stated = _NOT_NEEDED.search(description) is not None
+    for match in _ENOUGH_STATED.finditer(description):
+        sentence = _sentence_around(description, match)
+        if _APPLICATION_PAPERS.search(sentence):
+            continue
+        if _OTHER_NAMES.search(sentence) and not _OPTIONAL.search(sentence):
+            return False
+        stated = True
+    return stated
 
 
 def title_foreign_language(title: str | None, *, spoken: frozenset[str] = frozenset()) -> str | None:

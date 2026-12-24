@@ -1662,6 +1662,7 @@ def _canonical_decimal(value: Any) -> str | None:
 _ALWAYS_OUT_OF_FINGERPRINT = ("quiet_hours_start", "quiet_hours_end", "paused_until")  # they only gate the alerts
 _OUT_WHEN_DEFAULT = (
     "accept_offers_without_salary", "excluded_title_terms", "excluded_companies", "excluded_languages", "core_technologies",
+    "relocation_open_countries", "visa_sponsorship_countries",
 )
 
 

@@ -106,6 +106,12 @@ class CandidatePreferences(BaseModel):
     # Acceptable places the candidate would gladly move to (a smaller
     # relocation penalty than other acceptable locations).
     relocation_preferred_locations: list[str] = Field(default_factory=list)
+    # Countries where an offer that means moving is welcome as it is (candidates/role_focus.py). In any other country the
+    # offer must say that English or Spanish is enough. Fully remote offers are not affected. Empty = off.
+    relocation_open_countries: list[str] = Field(default_factory=list)
+    # Countries where the candidate needs a visa: an offer there counts only when it says that the company sponsors one,
+    # and it is never more than a review. Needs relocation_willingness. Empty = off.
+    visa_sponsorship_countries: list[str] = Field(default_factory=list)
     remote_preference: RemotePreference = RemotePreference.ANY
     relocation_willingness: bool = False
     # False hides offers that publish no salary at all (a published salary in another currency is still judged as before).
@@ -145,6 +151,8 @@ class CandidatePreferences(BaseModel):
         "preferred_locations",
         "acceptable_locations",
         "relocation_preferred_locations",
+        "relocation_open_countries",
+        "visa_sponsorship_countries",
         "preferred_technologies",
         "willing_to_learn_technologies",
         "excluded_title_terms",

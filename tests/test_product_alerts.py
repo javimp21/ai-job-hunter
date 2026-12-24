@@ -10,6 +10,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select
 
+from ai_job_hunter.candidates.prefilter import VISA_OFFERED_REASON
 from ai_job_hunter.candidates import CandidateConfig, JobFacts
 from ai_job_hunter.candidates.role_focus import screen_offer
 from ai_job_hunter.claude_engine import ClaudeJobDecisionEngine
@@ -175,6 +176,24 @@ def test_the_message_about_an_unknown_place_follows_what_the_evaluator_read(plac
         dataclasses.replace(item, location="Remote job", remote_policy="REMOTE", deterministic_result=unknown)
     )
     assert said in message and unsaid not in message
+
+
+@pytest.mark.parametrize(("place", "alerts"), [("yes", 1), ("unclear", 1), ("no", 0)])
+def test_an_offer_that_sponsors_the_visa_alerts_and_says_so(db_session, monkeypatch, place, alerts):
+    item = _seed_feed(db_session, monkeypatch, 90)[0]
+    geography = {"status": "UNKNOWN", "reason": VISA_OFFERED_REASON}
+    sponsored = dataclasses.replace(
+        _assessed(item, place_eligibility=place), location="San Francisco", remote_policy=None,
+        deterministic_result={"signals": {"geography": geography}},
+    )
+    _install_opportunities(monkeypatch, [sponsored])
+
+    previews = preview_notifications(db_session, _person())
+
+    assert len(previews) == alerts
+    for preview in previews:
+        assert "Necesitas visado para trabajar ahí" in preview.message
+        assert "parece admitir" not in preview.message and "no indica modalidad" not in preview.message
 
 
 def test_a_known_place_needs_no_note_about_it():

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, joinedload
 from ai_job_hunter.candidates import CandidateConfig
 from ai_job_hunter.candidates.exclusions import exclusion_reason
 from ai_job_hunter.candidates.experience import ExperienceOutcome
-from ai_job_hunter.candidates.prefilter import _location_matches
+from ai_job_hunter.candidates.prefilter import VISA_OFFERED_REASON, _location_matches
 from ai_job_hunter.candidates.profile import RemotePreference, SalaryGuideEntry
 from ai_job_hunter.decision_engine import FinalDecision, PlaceEligibility
 from ai_job_hunter.deduplication.normalization import (
@@ -817,8 +817,8 @@ def _uncertain_location_suppression(
     place = _assessment(item).get("place_eligibility")
     if place == PlaceEligibility.NO.value:
         return "uncertain_location"
-    if decision == FinalDecision.APPLY.value or place == PlaceEligibility.YES.value:
-        return None  # the message says when the place is only the evaluator's reading
+    if decision == FinalDecision.APPLY.value or place == PlaceEligibility.YES.value or _visa_offered(item):
+        return None  # the message says when the place is only the evaluator's reading, or that a visa is needed
     if _geography_unknown(item):
         return "uncertain_location"
     if _location_warning(item, candidate) is None:
@@ -827,9 +827,17 @@ def _uncertain_location_suppression(
 
 
 def _geography_unknown(item: Opportunity) -> bool:
+    return _geography(item).get("status") == "UNKNOWN"
+
+
+def _visa_offered(item: Opportunity) -> bool:
+    return _geography(item).get("reason") == VISA_OFFERED_REASON
+
+
+def _geography(item: Opportunity) -> dict[str, Any]:
     signals = item.deterministic_result.get("signals") if isinstance(item.deterministic_result, dict) else None
     geography = signals.get("geography") if isinstance(signals, dict) else None
-    return isinstance(geography, dict) and geography.get("status") == "UNKNOWN"
+    return geography if isinstance(geography, dict) else {}
 
 
 def _assessment(item: Opportunity) -> dict[str, Any]:
@@ -1235,7 +1243,12 @@ def format_notification_message(
     if flags:
         lines.append("🚩 " + "; ".join(flags))
     warning = _location_warning(item, candidate)
-    if warning is None and _geography_unknown(item):
+    if _visa_offered(item):
+        warning = (
+            "🛂 Necesitas visado para trabajar ahí. El anuncio dice que la empresa lo patrocina: "
+            "confirma que vale para este puesto antes de aplicar."
+        )
+    elif warning is None and _geography_unknown(item):
         if assessment.get("place_eligibility") == PlaceEligibility.YES.value:
             # The evaluator's reading of the text: a hint, so it never says the place is confirmed.
             warning = (

@@ -16,6 +16,7 @@ from functools import lru_cache
 from ai_job_hunter.candidates.exclusions import apply_exclusions
 from ai_job_hunter.candidates.facts import JobFacts
 from ai_job_hunter.candidates.prefilter import (
+    VISA_OFFERED_REASON,
     JobPreFilterResult,
     PreFilterDecision,
     SignalStatus,
@@ -30,6 +31,7 @@ from ai_job_hunter.domain.normalized_job import NormalizedJob, RemotePolicy
 from ai_job_hunter.sectors.engine import FocusSpec, get_template
 from ai_job_hunter.services.job_language import (
     LANGUAGES,
+    names_enough_language,
     required_foreign_language,
     spoken_languages,
     written_language,
@@ -38,6 +40,11 @@ from ai_job_hunter.services.job_language import (
 _WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 _SPEAKING = re.compile(rf"\b({'|'.join(LANGUAGES)})[- ]speak(?:ing|er)\b", re.IGNORECASE)
 _REMOTE_TEXT = re.compile(r"\b(?:remote|remoto|remota|anywhere|worldwide)\b", re.IGNORECASE)
+# Some boards write only the work mode where the place goes ("Hybrid", "Distributed").
+_NOT_A_PLACE = re.compile(
+    r"(?:hybrid|distributed|flexible|in[- ]office|on-?site|multiple locations|various|h[ií]brido|presencial|[\s,;/()-])+",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,14 +99,40 @@ def needs_relocation(offer: NormalizedJob, result: JobPreFilterResult, candidate
         return False
     location = offer.location or ""
     home = countries_in_text(candidate.profile.current_country)
-    if offer.remote_policy is RemotePolicy.REMOTE or (
-        offer.remote_policy is None and (not location or _REMOTE_TEXT.search(location))
-    ):
+    if _is_remote(offer):
         allowed = countries_in_text(location) | remote_region_countries(location)
         return bool(allowed) and bool(home) and not allowed & home
     if offer.remote_policy is None and _explicit_countries((location,)) & home:
         return False
     return bool(location) and bool(candidate.preferences.preferred_locations)
+
+
+def _is_remote(offer: NormalizedJob) -> bool:
+    location = offer.location or ""
+    return offer.remote_policy is RemotePolicy.REMOTE or (
+        offer.remote_policy is None and (not location or _REMOTE_TEXT.search(location) is not None)
+    )
+
+
+def relocation_language_rejection(
+    offer: NormalizedJob, result: JobPreFilterResult, candidate: CandidateConfig
+) -> str | None:
+    """Why moving for this offer is out: the country is not an open one and the text does not say English is enough."""
+
+    open_countries = candidate.preferences.relocation_open_countries
+    if not open_countries or _is_remote(offer) or not needs_relocation(offer, result, candidate):
+        return None
+    location = offer.location or ""
+    if _NOT_A_PLACE.fullmatch(location.strip()):
+        return None  # nobody said where: the evaluator reads the text for that
+    places = countries_in_text(location) | remote_region_countries(location)
+    if places & (countries_in_text(candidate.profile.current_country) | countries_in_text(*open_countries)):
+        return None
+    if result.signals.geography.reason == VISA_OFFERED_REASON:
+        return None  # the person chose that country knowing its language
+    if names_enough_language(offer.description, spoken=spoken_languages(candidate.profile.languages)):
+        return None
+    return f"The offer means moving to '{location}' and does not say that English or Spanish is enough."
 
 
 def focus_rejection(offer: NormalizedJob, result: JobPreFilterResult, candidate: CandidateConfig) -> str | None:
@@ -170,7 +203,7 @@ def screen_offer(offer: NormalizedJob, facts: JobFacts, candidate: CandidateConf
     )
     if result.decision is PreFilterDecision.REJECT:
         return result
-    reason = focus_rejection(offer, result, candidate)
+    reason = focus_rejection(offer, result, candidate) or relocation_language_rejection(offer, result, candidate)
     if reason is None:
         return result
     return replace(result, decision=PreFilterDecision.REJECT, reasons=(reason, *result.reasons))

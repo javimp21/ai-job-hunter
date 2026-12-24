@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from ai_job_hunter.candidates.experience import ExperienceRequirement, extract_experience_requirements
 from ai_job_hunter.candidates.profile import SENIORITY_ORDER, SeniorityLevel
 from ai_job_hunter.candidates.technologies import extract_job_technologies
+from ai_job_hunter.candidates.visa import visa_offers
 from ai_job_hunter.deduplication.normalization import normalize_job_title
 from ai_job_hunter.domain.normalized_job import (
     EmploymentType,
@@ -57,6 +58,8 @@ class JobFacts:
     salary_period: SalaryPeriod | None
     employment_type: EmploymentType | None
     experience_requirements: tuple[ExperienceRequirement, ...] = ()
+    # The sentences where the company offers to sponsor a visa (candidates/visa.py).
+    visa_offers: tuple[str, ...] = ()
 
     @classmethod
     def from_normalized_job(cls, offer: NormalizedJob, *, sector: str = "software") -> JobFacts:
@@ -142,6 +145,7 @@ class JobFacts:
             salary_period=_enum_value(SalaryPeriod, salary_period),
             employment_type=_enum_value(EmploymentType, employment_type),
             experience_requirements=extract_experience_requirements(description),
+            visa_offers=visa_offers(description),
         )
 
 

@@ -59,7 +59,11 @@ A sector template may have a `focus` section (today only `product_engineering`, 
 - a role that needs a move (a remote role limited to other countries included) must have a target title and product or AI work, and loses the relocation points. There is no list of allowed companies;
 - a portal snippet is accepted only for a target title that needs no move, and the alert says it is a snippet.
 
-Changing the `focus` section changes the configuration fingerprint, so stored offers are screened again.
+In any sector, `preferences.relocation_open_countries` lists the countries where an on-site or hybrid offer that needs a move is welcome as it is. In any other country the text must say that English or Spanish is enough ("fluent in English", "no German required"); a posting that is only written in English does not count. Remote offers are not affected, and a location that is just a work mode ("Hybrid") is left to the evaluator. Empty (the default) turns the rule off.
+
+`preferences.visa_sponsorship_countries` lists countries where the person needs a visa. An offer there is kept only when its text says that the company sponsors one (`candidates/visa.py`): silence, a refusal, a transfer of an existing visa, a citizenship requirement or a sentence about another country do not count. An offer to sponsor is not a visa, so the geography stays UNKNOWN and the offer is at most a REVIEW; the alert tells the person to confirm it. It needs `relocation_willingness`. Empty (the default) turns the rule off.
+
+Changing the `focus` section or the profile's limits changes the configuration fingerprint, so stored offers are screened again. That costs no evaluator calls: the answers are cached by what the evaluator reads (`docs/JEV.md`).
 
 A yearly salary under 5,000 is treated as not published: some portals store "40-49k" as 480-588 a year.
 
