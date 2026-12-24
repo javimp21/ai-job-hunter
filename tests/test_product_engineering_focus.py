@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 
 from ai_job_hunter.candidates import CandidateConfig, JobFacts, PreFilterDecision
+from ai_job_hunter.candidates.prefilter import SignalStatus
 from ai_job_hunter.candidates.role_focus import company_in, needs_relocation, screen_offer
+from ai_job_hunter.decision_engine import DecisionCache
 from ai_job_hunter.sectors.engine import SectorTemplate, classify_role_family, get_template
 from ai_job_hunter.services import opportunities
 from tests.test_candidate_prefilter import make_offer
@@ -73,8 +75,8 @@ def screen(config: CandidateConfig | None = None, **changes: object):
     return screen_offer(item, JobFacts.from_normalized_job(item, sector=SECTOR), config or candidate())
 
 
-def passes(**changes: object) -> bool:
-    return screen(**changes).decision is not PreFilterDecision.REJECT
+def passes(config: CandidateConfig | None = None, **changes: object) -> bool:
+    return screen(config, **changes).decision is not PreFilterDecision.REJECT
 
 
 @pytest.mark.parametrize(
@@ -195,6 +197,92 @@ def test_moving_needs_a_target_role_with_product_or_ai_work() -> None:
     assert passes(**berlin)
     assert not passes(title="Full-Stack Developer", **berlin)
     assert not passes(description=PLAIN_TEXT, **berlin)
+
+
+ENGLISH = "You are fluent in English."
+OPEN = {"relocation_open_countries": ["Ireland", "Malta", "Switzerland"]}
+
+
+@pytest.mark.parametrize(
+    ("changes", "accepted"),
+    [
+        ({"location": "Berlin"}, False),
+        ({"location": "Berlin", "description": f"{PRODUCT_TEXT}\n{ENGLISH}"}, True),
+        ({"location": "Berlin", "description": f"{PRODUCT_TEXT}\nFluent English and Polish."}, False),
+        ({"location": "Tampere", "remote_policy": None}, False),  # a place we do not know is not an open country
+        ({"location": "Dublin"}, True),
+        ({"location": "Zurich"}, True),
+        ({"location": "Barcelona"}, True),
+        ({"location": "Paris; Zurich"}, True),
+        ({"location": "Hybrid", "remote_policy": None}, True),  # not a place: the evaluator reads the text
+        ({"location": "Remote — Germany", "remote_policy": "REMOTE"}, True),
+        ({"location": "Remote - Germany", "remote_policy": None}, True),
+    ],
+)
+def test_moving_to_other_countries_needs_a_text_that_says_english_is_enough(
+    changes: dict[str, object], accepted: bool
+) -> None:
+    assert passes(candidate(**OPEN), **{"remote_policy": "ONSITE", **changes}) is accepted
+    assert passes(**{"remote_policy": "ONSITE", **changes})  # off unless the person lists countries
+
+
+VISA = {"visa_sponsorship_countries": ["United Kingdom", "United States"]}
+
+
+@pytest.mark.parametrize(
+    ("location", "sentence", "accepted"),
+    [
+        ("San Francisco", "Visa sponsorship is available.", True),
+        ("London, United Kingdom", "We can sponsor your visa.", True),
+        ("New York", "", False),
+        ("New York", "We are unable to sponsor visas.", False),
+        ("New York", "We can sponsor visas to Germany.", False),  # said about another office
+        ("Toronto, Canada", "Visa sponsorship is available.", False),  # not a country the person listed
+    ],
+)
+def test_a_country_that_needs_a_visa_counts_only_when_the_offer_sponsors_it(location, sentence, accepted) -> None:
+    offered = {"location": location, "remote_policy": "ONSITE", "description": f"{PRODUCT_TEXT}\n{sentence}"}
+    result = screen(candidate(**VISA, **OPEN), **offered)
+    assert (result.decision is not PreFilterDecision.REJECT) is accepted
+    if accepted:  # an offer to sponsor is not a visa: it stays unconfirmed, so it never reaches APPLY
+        assert result.signals.geography.status is SignalStatus.UNKNOWN
+    assert not passes(candidate(**OPEN), **offered)  # off unless the person lists countries
+    assert not passes(candidate(**VISA, relocation_willingness=False), **offered)
+
+
+def test_the_profile_can_lower_the_years_accepted() -> None:
+    # 1 year of experience and a tolerance of 2.5: "3 years" and "more than 3 years" pass, "4 years" does not.
+    config = candidate(experience_floor_shortfall_tolerance=2.5, experience_range_shortfall_tolerance=2.5)
+
+    def text(years: str) -> str:
+        return f"Requirements:\n- {years} years of experience in software engineering.\n{PRODUCT_TEXT}"
+
+    assert passes(config, description=text("3+"))
+    assert passes(config, description=text("3-5"))
+    assert passes(config, description=text("More than 3"))
+    assert not passes(config, description=text("4+"))
+    assert not passes(config, description=text("4-6"))
+
+
+def test_changing_a_filter_reuses_the_paid_answer_and_changing_what_the_evaluator_reads_does_not(tmp_path) -> None:
+    cache = DecisionCache(tmp_path / "cache.json")
+
+    def key(config: CandidateConfig, **changes: object) -> str:
+        return cache.key_for(opportunities._prepare_offer(offer(**changes), config, engine_identity="e").context, "e")
+
+    paid = key(candidate())
+    assert key(candidate(**OPEN, **VISA)) == paid
+    assert key(candidate(experience_floor_shortfall_tolerance=2.5, excluded_companies=["Other"])) == paid
+    assert key(candidate(preferred_technologies=["Rust"])) != paid
+    assert key(candidate(), description=PRODUCT_TEXT + "Now in Lisbon.") != paid
+
+
+def test_the_open_countries_join_the_fingerprint_only_when_set() -> None:
+    plain = opportunities._config_fingerprint(candidate(), "engine")
+    assert opportunities._config_fingerprint(candidate(relocation_open_countries=[]), "engine") == plain
+    assert opportunities._config_fingerprint(candidate(**OPEN), "engine") != plain
+    assert opportunities._config_fingerprint(candidate(visa_sponsorship_countries=[]), "engine") == plain
+    assert opportunities._config_fingerprint(candidate(**VISA), "engine") != plain
 
 
 @pytest.mark.parametrize(

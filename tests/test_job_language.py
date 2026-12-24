@@ -1,4 +1,6 @@
-from ai_job_hunter.services.job_language import required_foreign_language, written_language
+import pytest
+
+from ai_job_hunter.services.job_language import names_enough_language, required_foreign_language, written_language
 
 
 def test_required_languages_are_found_and_optional_or_english_ones_are_not():
@@ -10,6 +12,55 @@ def test_required_languages_are_found_and_optional_or_english_ones_are_not():
     assert required_foreign_language("You speak German or Dutch, nice to have") is None
     assert required_foreign_language("Strong communication skills in English") is None
     assert required_foreign_language(None) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No German required",
+        "German is not required",
+        "You don't need to speak German",
+        "We are an English-first company, meaning you don't have to know Swedish to work here",
+        "Fluent in English or German",
+    ],
+)
+def test_a_language_named_as_not_needed_is_not_required_and_english_is_enough(text):
+    assert required_foreign_language(text) is None
+    assert names_enough_language(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You are fluent in English",
+        "Proficiency in English is mandatory",
+        "Excellent English communication skills, both oral and written",
+        "Languages: professional fluency in English; German is an advantage",
+        "Fluency in English is essential (understanding Norwegian is a plus but not mandatory)",
+        "Our working language is English",
+        "Nivel alto de español",
+        "Fluent English, Polish is a plus",
+    ],
+)
+def test_a_posting_that_asks_only_for_english_or_spanish_says_they_are_enough(text):
+    assert names_enough_language(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "We build great software in Berlin with a friendly team.",
+        "Please apply with your English CV",
+        "Fluent in Python and other languages",
+        "Fluent English and German",
+        "Fluent German and also English or French",
+        "Fluent in Polish and English",
+        "If you do not have German citizenship, we help with the visa.",
+    ],
+)
+def test_a_posting_that_says_nothing_or_asks_for_more_does_not_say_english_is_enough(text):
+    assert not names_enough_language(text)
 
 
 def test_the_language_a_posting_is_written_in():

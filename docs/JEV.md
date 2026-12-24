@@ -45,6 +45,10 @@ Measured on 2026-12-22 with 18 real offers of the `product_engineering` sector (
 
 `scripts/eval_golden.py` measures the screening offline against a private labelled set; with `--engine` it also measures an evaluator, which is a paid live call and needs authorization.
 
+## Reusing paid answers
+
+The decision cache is keyed by the engine, the rubric, the offer and the part of the profile that the evaluator reads (role, skills, projects, wanted roles and technologies, country, and salary when the offer states one). Limits that only filter offers are not part of the key: countries, years tolerated, muted companies and titles. Changing them screens every stored offer again, which is free, and applies today's checks and policy to the saved answer instead of asking again. A changed offer text or a changed skill list does ask again.
+
 ## Reporting
 
 State explicitly when a result came from live Jev versus cached/fixture data.

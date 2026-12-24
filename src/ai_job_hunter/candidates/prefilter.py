@@ -384,12 +384,19 @@ _LEGACY_UNRELATED_ROLE = re.compile(
 )
 
 
+# Also read by the evaluator (claude_engine.py) and by the alert (services/notifications.py).
+VISA_OFFERED_REASON = "The job is in a country where the candidate needs a visa, and the offer says the company sponsors it."
+
+
 def evaluate_job(facts: JobFacts, candidate: CandidateConfig) -> JobPreFilterResult:
     """Evaluate one job deterministically and explain every non-neutral signal."""
 
     profile = candidate.profile
     preferences = candidate.preferences
     geography = _evaluate_geography(facts, candidate)
+    if geography.status is SignalStatus.INCOMPATIBLE and _visa_is_offered(facts, preferences):
+        # Not COMPATIBLE: an offer to sponsor is not a visa, so the most it can reach is a review.
+        geography = SignalAssessment(SignalStatus.UNKNOWN, VISA_OFFERED_REASON)
     salary = _evaluate_salary(facts, preferences)
     seniority = _evaluate_seniority(facts.inferred_seniority, preferences)
     employment = _evaluate_employment(facts.employment_type, preferences)
@@ -728,6 +735,19 @@ def _clearly_non_technical_role(title: str) -> str | None:
     if _LEGACY_UNRELATED_ROLE.search(title):
         return "sales / customer service / administrative support"
     return None
+
+
+def _visa_is_offered(facts: JobFacts, preferences: CandidatePreferences) -> bool:
+    """The offer is in a country the person accepts with a visa, and says that the company sponsors one for it."""
+
+    if not preferences.relocation_willingness or not facts.visa_offers:
+        return False
+    places = _countries_in((facts.location,))
+    if not places & _countries_in(preferences.visa_sponsorship_countries):
+        return False
+    # "We can sponsor visas to Germany" says nothing about the office in New York.
+    named = [_countries_in((sentence,)) for sentence in facts.visa_offers]
+    return any(not countries or countries & places for countries in named)
 
 
 def _evaluate_geography(facts: JobFacts, candidate: CandidateConfig) -> SignalAssessment:

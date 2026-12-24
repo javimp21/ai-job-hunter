@@ -65,7 +65,9 @@ Also fill in "assessment":
   "unknown" when the offer does not show it.
 - place_eligibility: "yes" when the offer says the job can be done remotely from the candidate's country, from Europe or
   from anywhere, or its workplace is in the EU, the EEA or Switzerland; "no" when it is limited to other places (for
-  example only the US, or a workplace outside Europe); "unclear" when the offer does not say.
+  example only the US, or a workplace outside Europe); "unclear" when the offer does not say. When the deterministic
+  geography check says that the company sponsors the visa, answer "yes" for that country, or "no" if the offer asks for
+  citizenship or for a work permit the person must already have.
 - fit_reason: one sentence in Spanish from Spain, at most 200 characters, addressed to the candidate as "tú", with the
   most specific thing in this offer that matches the candidate's experience or projects. Plain words, no praise, no
   links, nothing the offer or the candidate data does not say.

@@ -881,7 +881,7 @@ def evaluate_job_decision(
 
 
 class DecisionCache:
-    """Atomic private JSON cache keyed by the complete effective decision state."""
+    """Atomic private JSON cache keyed by what the evaluator is asked: the offer, the rubric and the person it reads."""
 
     def __init__(self, path: str | Path = DEFAULT_CACHE_PATH) -> None:
         self.path = Path(path)
@@ -894,12 +894,16 @@ class DecisionCache:
         engine_identity: str,
         rubric_version: str | None = None,
     ) -> str:
+        from ai_job_hunter.jev import build_jev_state  # it imports this module
+
         sector = context.candidate.preferences.sector
         payload = {
             "engine": engine_identity,
             "rubric_version": rubric_version or rubric_version_for_sector(sector),
             "rubric": rubric_spec_for_sector(sector),
-            "candidate": context.candidate.model_dump(mode="json"),
+            # Only what the evaluator reads about the person. Retuning a filter or muting a company asks nothing new, so
+            # the answer already paid for is kept: the checks and the policy are applied to it again when it is read.
+            "candidate": build_jev_state(context)["candidate"],
             "job_identity": {
                 "provider": context.offer.provider,
                 "external_id": context.offer.external_id,
@@ -908,10 +912,6 @@ class DecisionCache:
                 "apply_url": context.offer.apply_url,
             },
             "job_state": _job_state_for_cache(context),
-            "deterministic": {
-                "decision": context.deterministic.decision.value,
-                "reasons": context.deterministic.reasons,
-            },
         }
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
